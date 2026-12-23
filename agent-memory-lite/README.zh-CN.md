@@ -1,6 +1,6 @@
 # agent-memory-lite
 
-[![CI](https://github.com/zzhjjd100-dot/mcp-plugins/actions/workflows/ci.yml/badge.svg)](https://github.com/zzhjjd100-dot/mcp-plugins/actions/workflows/ci.yml)
+[![CI](https://github.com/zzhjjd100-dot/agent-memory-lite/actions/workflows/ci.yml/badge.svg)](https://github.com/zzhjjd100-dot/agent-memory-lite/actions/workflows/ci.yml)
 
 一个极简的 **agent 长期记忆 MCP 插件**：本地 SQLite 存储，带时间化字段（创建、更新、过期、被替代、软删除），支持中文的纯词法召回，MCP stdio 服务与命令行（CLI）两种用法。**只用 Python 3 标准库，零第三方依赖。**
 
@@ -35,7 +35,7 @@
 | `.gitignore` | 忽略缓存与本地数据库 |
 | `pyproject.toml` | Python 打包元数据（控制台命令 `agent-memory-lite`） |
 | `Dockerfile` | 最小 stdio 容器镜像 |
-| `server.json` | MCP Registry 清单（已准备，尚未发布） |
+| `server.json` | MCP Registry 清单（已发布：`io.github.zzhjjd100-dot/agent-memory-lite`，通过 GHCR OCI 镜像） |
 
 ## 环境要求
 
@@ -47,8 +47,8 @@
 无需 `pip install` 即可从仓库直接运行：
 
 ```bash
-git clone https://github.com/zzhjjd100-dot/mcp-plugins.git
-cd mcp-plugins/agent-memory-lite
+git clone https://github.com/zzhjjd100-dot/agent-memory-lite.git
+cd agent-memory-lite
 python3 agent_memory_lite.py --help
 ```
 
@@ -65,6 +65,8 @@ chmod +x agent_memory_lite.py
 python3 -m pip install .
 agent-memory-lite --help
 ```
+
+已发布到官方 MCP Registry：`io.github.zzhjjd100-dot/agent-memory-lite`（OCI 镜像 `ghcr.io/zzhjjd100-dot/agent-memory-lite:0.1.0`）。
 
 ### 数据库路径解析顺序
 

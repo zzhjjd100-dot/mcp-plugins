@@ -1,6 +1,6 @@
 # agent-memory-lite
 
-[![CI](https://github.com/zzhjjd100-dot/mcp-plugins/actions/workflows/ci.yml/badge.svg)](https://github.com/zzhjjd100-dot/mcp-plugins/actions/workflows/ci.yml)
+[![CI](https://github.com/zzhjjd100-dot/agent-memory-lite/actions/workflows/ci.yml/badge.svg)](https://github.com/zzhjjd100-dot/agent-memory-lite/actions/workflows/ci.yml)
 
 A minimal **long-term memory MCP server for AI agents**: a local SQLite file with temporal fields (created, updated, expires, superseded, soft-deleted), Chinese-friendly lexical recall, and both an MCP stdio server and a CLI. **Python 3 standard library only — zero third-party dependencies.**
 
@@ -35,7 +35,7 @@ Part of the [mcp-plugins](../README.md) collection. · [中文说明](README.zh-
 | `.gitignore` | Ignores caches and local databases |
 | `pyproject.toml` | Python packaging metadata (console script `agent-memory-lite`) |
 | `Dockerfile` | Minimal stdio container image |
-| `server.json` | MCP Registry manifest (prepared; not yet published) |
+| `server.json` | MCP Registry manifest (published as `io.github.zzhjjd100-dot/agent-memory-lite` via the GHCR OCI image) |
 
 ## Requirements
 
@@ -46,8 +46,8 @@ Part of the [mcp-plugins](../README.md) collection. · [中文说明](README.zh-
 ## Install / Quick start
 
 ```bash
-git clone https://github.com/zzhjjd100-dot/mcp-plugins.git
-cd mcp-plugins/agent-memory-lite
+git clone https://github.com/zzhjjd100-dot/agent-memory-lite.git
+cd agent-memory-lite
 python3 agent_memory_lite.py --help
 ```
 
@@ -64,6 +64,8 @@ If you prefer an isolated install from a checkout (optional):
 python3 -m pip install .
 agent-memory-lite --help
 ```
+
+Published on the official MCP Registry as `io.github.zzhjjd100-dot/agent-memory-lite` (OCI image `ghcr.io/zzhjjd100-dot/agent-memory-lite:0.1.0`).
 
 ### Database path resolution order
 
