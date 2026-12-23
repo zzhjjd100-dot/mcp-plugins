@@ -1,0 +1,54 @@
+
+$ python3 agent_memory_lite.py remember "用户喜欢喝绿茶，尤其是龙井" --tags 偏好,饮食 --topic 饮食 --importance 4
+{
+  "id": 1,
+  "text": "用户喜欢喝绿茶，尤其是龙井",
+  "tags": [
+    "偏好",
+    "饮食"
+  ],
+  "topic": "饮食",
+  "importance": 4,
+  "source": null,
+  "created_at": "2026-12-23T14:47:18Z",
+  "updated_at": "2026-12-23T14:47:18Z",
+  "valid_until": null,
+  "superseded_by": null,
+  "deleted_at": null
+}
+
+$ python3 agent_memory_lite.py recall "喜欢喝什么茶" --limit 3
+[
+  {
+    "id": 1,
+    "text": "用户喜欢喝绿茶，尤其是龙井",
+    "tags": [
+      "偏好",
+      "饮食"
+    ],
+    "topic": "饮食",
+    "importance": 4,
+    "source": null,
+    "created_at": "2026-12-23T14:47:18Z",
+    "updated_at": "2026-12-23T14:47:18Z",
+    "valid_until": null,
+    "superseded_by": null,
+    "deleted_at": null,
+    "score": 8
+  }
+]
+
+$ python3 agent_memory_lite.py context "绿茶" --max-chars 200
+## Memory
+
+- 用户喜欢喝绿茶，尤其是龙井 (#1; tags: 偏好, 饮食)
+
+$ python3 agent_memory_lite.py stats
+{
+  "total": 1,
+  "active": 1,
+  "expired": 0,
+  "superseded": 0,
+  "deleted": 0,
+  "as_of": "2026-12-23T14:47:19Z"
+}

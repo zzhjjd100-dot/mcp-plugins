@@ -1,0 +1,36 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.zzhjjd100-dot/agent-memory-lite",
+  "title": "Agent Memory Lite",
+  "description": "Minimal local-first long-term memory MCP server: SQLite, temporal fields, zero dependencies.",
+  "version": "0.1.0",
+  "repository": {
+    "url": "https://github.com/zzhjjd100-dot/mcp-plugins",
+    "source": "github"
+  },
+  "packages": [
+    {
+      "registryType": "pypi",
+      "identifier": "agent-memory-lite",
+      "version": "0.1.0",
+      "runtimeHint": "uvx",
+      "transport": {
+        "type": "stdio"
+      },
+      "packageArguments": [
+        {
+          "type": "positional",
+          "value": "serve"
+        }
+      ],
+      "environmentVariables": [
+        {
+          "name": "AGENT_MEMORY_DB",
+          "description": "Path to the local SQLite database file.",
+          "isRequired": false,
+          "format": "filepath"
+        }
+      ]
+    }
+  ]
+}
