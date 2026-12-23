@@ -6,31 +6,16 @@
   "version": "0.1.0",
   "repository": {
     "url": "https://github.com/zzhjjd100-dot/mcp-plugins",
-    "source": "github"
+    "source": "github",
+    "subfolder": "agent-memory-lite"
   },
   "packages": [
     {
-      "registryType": "pypi",
-      "identifier": "agent-memory-lite",
-      "version": "0.1.0",
-      "runtimeHint": "uvx",
+      "registryType": "oci",
+      "identifier": "ghcr.io/zzhjjd100-dot/agent-memory-lite:0.1.0",
       "transport": {
         "type": "stdio"
-      },
-      "packageArguments": [
-        {
-          "type": "positional",
-          "value": "serve"
-        }
-      ],
-      "environmentVariables": [
-        {
-          "name": "AGENT_MEMORY_DB",
-          "description": "Path to the local SQLite database file.",
-          "isRequired": false,
-          "format": "filepath"
-        }
-      ]
+      }
     }
   ]
 }

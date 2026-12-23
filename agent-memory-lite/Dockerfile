@@ -11,6 +11,7 @@ RUN useradd --create-home --uid 10001 appuser \
 USER appuser
 
 ENV AGENT_MEMORY_DB=/data/memory.sqlite3
+LABEL io.modelcontextprotocol.server.name="io.github.zzhjjd100-dot/agent-memory-lite"
 
 VOLUME ["/data"]
 
