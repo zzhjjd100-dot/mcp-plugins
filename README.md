@@ -6,13 +6,15 @@ A collection of small, dependency-free MCP plugins for personal assistant agents
 
 | Plugin | What it does | Version |
 | --- | --- | --- |
-| [agent-memory-lite](agent-memory-lite/) | Minimal temporal long-term memory MCP server: local SQLite, expiry / supersession / soft delete, Chinese-friendly lexical recall, MCP stdio + CLI. Python standard library only. | v0.1.0 |
-| [spanpaw-lite](spanpaw-lite/) | Read-only local file MCP server: jailed directory listing, character-budgeted paged reading, literal search and outlines across text / docx / xlsx / pptx / zip, MCP stdio + CLI. Python standard library only. | v0.1.0 |
+| [agent-memory-lite](agent-memory-lite/) · [mirror](https://github.com/zzhjjd100-dot/agent-memory-lite) | Minimal temporal long-term memory MCP server: local SQLite, expiry / supersession / soft delete, Chinese-friendly lexical recall, MCP stdio + CLI. Python standard library only. | v0.1.0 |
+| [spanpaw-lite](spanpaw-lite/) · [mirror](https://github.com/zzhjjd100-dot/spanpaw-lite) | Read-only local file MCP server: jailed directory listing, character-budgeted paged reading, literal search and outlines across text / docx / xlsx / pptx / zip, MCP stdio + CLI. Python standard library only. | v0.1.0 |
 
 Both plugins are published on the official MCP Registry:
 
 - `io.github.zzhjjd100-dot/agent-memory-lite` — OCI image `ghcr.io/zzhjjd100-dot/agent-memory-lite:0.1.0`
 - `io.github.zzhjjd100-dot/spanpaw-lite` — OCI image `ghcr.io/zzhjjd100-dot/spanpaw-lite:0.1.0`
+
+Single-plugin mirror repositories are synced from the subdirectories for directory listings (Glama, awesome-mcp-servers); the subdirectories here are the canonical source.
 
 Each plugin lives in its own subdirectory with its own README, tests, and license. This collection will grow as more plugins are ready.
 
