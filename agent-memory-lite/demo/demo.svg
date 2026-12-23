@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="1212" viewBox="0 0 900 1212" role="img" aria-label="Terminal demo of agent-memory-lite CLI">
+<style>
+text { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Noto Sans Mono CJK SC', 'DejaVu Sans Mono', monospace; font-size: 14px; fill: #e6edf3; white-space: pre; }
+</style>
+<rect width="900" height="1212" rx="12" fill="#0d1117"/>
+<rect width="900" height="34" rx="12" fill="#161b22"/>
+<rect y="22" width="900" height="12" fill="#161b22"/>
+<circle cx="22" cy="17.0" r="6" fill="#ff5f56"/>
+<circle cx="42" cy="17.0" r="6" fill="#ffbd2e"/>
+<circle cx="62" cy="17.0" r="6" fill="#27c93f"/>
+<text x="450.0" y="21.0" text-anchor="middle" font-size="12" fill="#8b949e">agent-memory-lite — python3 agent_memory_lite.py</text>
+<text x="22" y="56" fill="#e6edf3" xml:space="preserve"> </text>
+<text x="22" y="77" fill="#7ee787" xml:space="preserve">$ python3 agent_memory_lite.py remember "用户喜欢喝绿茶，尤其是龙井" --tags 偏好,饮食 --topic 饮食 --importance 4</text>
+<text x="22" y="98" fill="#e6edf3" xml:space="preserve">{</text>
+<text x="22" y="119" fill="#e6edf3" xml:space="preserve">  "id": 1,</text>
+<text x="22" y="140" fill="#e6edf3" xml:space="preserve">  "text": "用户喜欢喝绿茶，尤其是龙井",</text>
+<text x="22" y="161" fill="#e6edf3" xml:space="preserve">  "tags": [</text>
+<text x="22" y="182" fill="#e6edf3" xml:space="preserve">    "偏好",</text>
+<text x="22" y="203" fill="#e6edf3" xml:space="preserve">    "饮食"</text>
+<text x="22" y="224" fill="#e6edf3" xml:space="preserve">  ],</text>
+<text x="22" y="245" fill="#e6edf3" xml:space="preserve">  "topic": "饮食",</text>
+<text x="22" y="266" fill="#e6edf3" xml:space="preserve">  "importance": 4,</text>
+<text x="22" y="287" fill="#e6edf3" xml:space="preserve">  "source": null,</text>
+<text x="22" y="308" fill="#e6edf3" xml:space="preserve">  "created_at": "2026-12-23T14:47:18Z",</text>
+<text x="22" y="329" fill="#e6edf3" xml:space="preserve">  "updated_at": "2026-12-23T14:47:18Z",</text>
+<text x="22" y="350" fill="#e6edf3" xml:space="preserve">  "valid_until": null,</text>
+<text x="22" y="371" fill="#e6edf3" xml:space="preserve">  "superseded_by": null,</text>
+<text x="22" y="392" fill="#e6edf3" xml:space="preserve">  "deleted_at": null</text>
+<text x="22" y="413" fill="#e6edf3" xml:space="preserve">}</text>
+<text x="22" y="434" fill="#e6edf3" xml:space="preserve"> </text>
+<text x="22" y="455" fill="#7ee787" xml:space="preserve">$ python3 agent_memory_lite.py recall "喜欢喝什么茶" --limit 3</text>
+<text x="22" y="476" fill="#e6edf3" xml:space="preserve">[</text>
+<text x="22" y="497" fill="#e6edf3" xml:space="preserve">  {</text>
+<text x="22" y="518" fill="#e6edf3" xml:space="preserve">    "id": 1,</text>
+<text x="22" y="539" fill="#e6edf3" xml:space="preserve">    "text": "用户喜欢喝绿茶，尤其是龙井",</text>
+<text x="22" y="560" fill="#e6edf3" xml:space="preserve">    "tags": [</text>
+<text x="22" y="581" fill="#e6edf3" xml:space="preserve">      "偏好",</text>
+<text x="22" y="602" fill="#e6edf3" xml:space="preserve">      "饮食"</text>
+<text x="22" y="623" fill="#e6edf3" xml:space="preserve">    ],</text>
+<text x="22" y="644" fill="#e6edf3" xml:space="preserve">    "topic": "饮食",</text>
+<text x="22" y="665" fill="#e6edf3" xml:space="preserve">    "importance": 4,</text>
+<text x="22" y="686" fill="#e6edf3" xml:space="preserve">    "source": null,</text>
+<text x="22" y="707" fill="#e6edf3" xml:space="preserve">    "created_at": "2026-12-23T14:47:18Z",</text>
+<text x="22" y="728" fill="#e6edf3" xml:space="preserve">    "updated_at": "2026-12-23T14:47:18Z",</text>
+<text x="22" y="749" fill="#e6edf3" xml:space="preserve">    "valid_until": null,</text>
+<text x="22" y="770" fill="#e6edf3" xml:space="preserve">    "superseded_by": null,</text>
+<text x="22" y="791" fill="#e6edf3" xml:space="preserve">    "deleted_at": null,</text>
+<text x="22" y="812" fill="#e6edf3" xml:space="preserve">    "score": 8</text>
+<text x="22" y="833" fill="#e6edf3" xml:space="preserve">  }</text>
+<text x="22" y="854" fill="#e6edf3" xml:space="preserve">]</text>
+<text x="22" y="875" fill="#e6edf3" xml:space="preserve"> </text>
+<text x="22" y="896" fill="#7ee787" xml:space="preserve">$ python3 agent_memory_lite.py context "绿茶" --max-chars 200</text>
+<text x="22" y="917" fill="#79c0ff" xml:space="preserve">## Memory</text>
+<text x="22" y="938" fill="#e6edf3" xml:space="preserve"> </text>
+<text x="22" y="959" fill="#d2a8ff" xml:space="preserve">- 用户喜欢喝绿茶，尤其是龙井 (#1; tags: 偏好, 饮食)</text>
+<text x="22" y="980" fill="#e6edf3" xml:space="preserve"> </text>
+<text x="22" y="1001" fill="#7ee787" xml:space="preserve">$ python3 agent_memory_lite.py stats</text>
+<text x="22" y="1022" fill="#e6edf3" xml:space="preserve">{</text>
+<text x="22" y="1043" fill="#e6edf3" xml:space="preserve">  "total": 1,</text>
+<text x="22" y="1064" fill="#e6edf3" xml:space="preserve">  "active": 1,</text>
+<text x="22" y="1085" fill="#e6edf3" xml:space="preserve">  "expired": 0,</text>
+<text x="22" y="1106" fill="#e6edf3" xml:space="preserve">  "superseded": 0,</text>
+<text x="22" y="1127" fill="#e6edf3" xml:space="preserve">  "deleted": 0,</text>
+<text x="22" y="1148" fill="#e6edf3" xml:space="preserve">  "as_of": "2026-12-23T14:47:19Z"</text>
+<text x="22" y="1169" fill="#e6edf3" xml:space="preserve">}</text>
+</svg>
