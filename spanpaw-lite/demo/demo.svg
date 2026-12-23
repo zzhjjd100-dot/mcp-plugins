@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="1002" viewBox="0 0 900 1002" role="img" aria-label="Terminal demo of spanpaw-lite CLI">
+<style>
+text { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Noto Sans Mono CJK SC', 'DejaVu Sans Mono', monospace; font-size: 14px; fill: #e6edf3; white-space: pre; }
+</style>
+<rect width="900" height="1002" rx="12" fill="#0d1117"/>
+<rect width="900" height="34" rx="12" fill="#161b22"/>
+<rect y="22" width="900" height="12" fill="#161b22"/>
+<circle cx="22" cy="17.0" r="6" fill="#ff5f56"/>
+<circle cx="42" cy="17.0" r="6" fill="#ffbd2e"/>
+<circle cx="62" cy="17.0" r="6" fill="#27c93f"/>
+<text x="450.0" y="21.0" text-anchor="middle" font-size="12" fill="#8b949e">spanpaw-lite — python3 spanpaw_lite.py</text>
+<text x="22" y="56" fill="#e6edf3" xml:space="preserve"> </text>
+<text x="22" y="77" fill="#7ee787" xml:space="preserve">$ python3 spanpaw_lite.py --root demo/sample search "MCP" --max-results 2</text>
+<text x="22" y="98" fill="#e6edf3" xml:space="preserve">{</text>
+<text x="22" y="119" fill="#e6edf3" xml:space="preserve">  "query": "MCP",</text>
+<text x="22" y="140" fill="#e6edf3" xml:space="preserve">  "root": ".",</text>
+<text x="22" y="161" fill="#e6edf3" xml:space="preserve">  "results": [</text>
+<text x="22" y="182" fill="#e6edf3" xml:space="preserve">    {</text>
+<text x="22" y="203" fill="#79c0ff" xml:space="preserve">      "path": "notes.md",</text>
+<text x="22" y="224" fill="#e6edf3" xml:space="preserve">      "locator": "line 5",</text>
+<text x="22" y="245" fill="#e6edf3" xml:space="preserve">      "snippet": "- 晚上：读 MCP 文档，准备下周的 MCP 分享"</text>
+<text x="22" y="266" fill="#e6edf3" xml:space="preserve">    }</text>
+<text x="22" y="287" fill="#e6edf3" xml:space="preserve">  ],</text>
+<text x="22" y="308" fill="#e6edf3" xml:space="preserve">  "count": 1,</text>
+<text x="22" y="329" fill="#e6edf3" xml:space="preserve">  "truncated": false,</text>
+<text x="22" y="350" fill="#e6edf3" xml:space="preserve">  "scanned_files": 2,</text>
+<text x="22" y="371" fill="#e6edf3" xml:space="preserve">  "skipped_files": 0</text>
+<text x="22" y="392" fill="#e6edf3" xml:space="preserve">}</text>
+<text x="22" y="413" fill="#e6edf3" xml:space="preserve"> </text>
+<text x="22" y="434" fill="#7ee787" xml:space="preserve">$ python3 spanpaw_lite.py --root demo/sample outline notes.md</text>
+<text x="22" y="455" fill="#e6edf3" xml:space="preserve">{</text>
+<text x="22" y="476" fill="#e6edf3" xml:space="preserve">  "type": "markdown",</text>
+<text x="22" y="497" fill="#79c0ff" xml:space="preserve">  "path": "notes.md",</text>
+<text x="22" y="518" fill="#e6edf3" xml:space="preserve">  "lines": 5,</text>
+<text x="22" y="539" fill="#e6edf3" xml:space="preserve">  "chars": 61,</text>
+<text x="22" y="560" fill="#e6edf3" xml:space="preserve">  "headings": [</text>
+<text x="22" y="581" fill="#e6edf3" xml:space="preserve">    {</text>
+<text x="22" y="602" fill="#e6edf3" xml:space="preserve">      "line": 1,</text>
+<text x="22" y="623" fill="#e6edf3" xml:space="preserve">      "level": 1,</text>
+<text x="22" y="644" fill="#e6edf3" xml:space="preserve">      "text": "周末计划"</text>
+<text x="22" y="665" fill="#e6edf3" xml:space="preserve">    }</text>
+<text x="22" y="686" fill="#e6edf3" xml:space="preserve">  ]</text>
+<text x="22" y="707" fill="#e6edf3" xml:space="preserve">}</text>
+<text x="22" y="728" fill="#e6edf3" xml:space="preserve"> </text>
+<text x="22" y="749" fill="#7ee787" xml:space="preserve">$ python3 spanpaw_lite.py --root demo/sample read notes.md --max-chars 40</text>
+<text x="22" y="770" fill="#e6edf3" xml:space="preserve">{</text>
+<text x="22" y="791" fill="#79c0ff" xml:space="preserve">  "path": "notes.md",</text>
+<text x="22" y="812" fill="#e6edf3" xml:space="preserve">  "type": "text",</text>
+<text x="22" y="833" fill="#e6edf3" xml:space="preserve">  "offset_chars": 0,</text>
+<text x="22" y="854" fill="#e6edf3" xml:space="preserve">  "max_chars": 40,</text>
+<text x="22" y="875" fill="#e6edf3" xml:space="preserve">  "total_chars": 61,</text>
+<text x="22" y="896" fill="#e6edf3" xml:space="preserve">  "next_offset": 40,</text>
+<text x="22" y="917" fill="#e6edf3" xml:space="preserve">  "eof": false,</text>
+<text x="22" y="938" fill="#79c0ff" xml:space="preserve">  "content": "# 周末计划\n\n- 周六上午：整理书桌\n- 周日下午：复习线性代数\n- 晚上：读"</text>
+<text x="22" y="959" fill="#e6edf3" xml:space="preserve">}</text>
+</svg>

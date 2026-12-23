@@ -1,0 +1,44 @@
+
+$ python3 spanpaw_lite.py --root demo/sample search "MCP" --max-results 2
+{
+  "query": "MCP",
+  "root": ".",
+  "results": [
+    {
+      "path": "notes.md",
+      "locator": "line 5",
+      "snippet": "- 晚上：读 MCP 文档，准备下周的 MCP 分享"
+    }
+  ],
+  "count": 1,
+  "truncated": false,
+  "scanned_files": 2,
+  "skipped_files": 0
+}
+
+$ python3 spanpaw_lite.py --root demo/sample outline notes.md
+{
+  "type": "markdown",
+  "path": "notes.md",
+  "lines": 5,
+  "chars": 61,
+  "headings": [
+    {
+      "line": 1,
+      "level": 1,
+      "text": "周末计划"
+    }
+  ]
+}
+
+$ python3 spanpaw_lite.py --root demo/sample read notes.md --max-chars 40
+{
+  "path": "notes.md",
+  "type": "text",
+  "offset_chars": 0,
+  "max_chars": 40,
+  "total_chars": 61,
+  "next_offset": 40,
+  "eof": false,
+  "content": "# 周末计划\n\n- 周六上午：整理书桌\n- 周日下午：复习线性代数\n- 晚上：读"
+}
