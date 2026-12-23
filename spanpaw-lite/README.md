@@ -8,6 +8,12 @@ A **read-only local file reading/searching MCP server for AI agents**: confine e
 
 Part of the [mcp-plugins](../README.md) collection. · [中文说明](README.zh-CN.md)
 
+## Demo
+
+![CLI demo](demo/demo.svg)
+
+`demo/sample/` holds the two tiny files used in the recording; run `bash demo/demo.sh` to reproduce the exact output. The search, outline and paged-read tools are shown in one 44-line terminal capture.
+
 ## Features
 
 - `list_files`: list file paths, sizes, and detected types; supports subdirectories, `glob`, depth and count limits; skips `.git`, `node_modules`, `__pycache__`, `venv`, etc.
@@ -25,6 +31,9 @@ Part of the [mcp-plugins](../README.md) collection. · [中文说明](README.zh-
 | --- | --- |
 | `spanpaw_lite.py` | Entire implementation (path fence, format parsing, search, MCP server, CLI) |
 | `tests/test_spanpaw.py` | 25 `unittest` cases (minimal docx/xlsx/pptx/zip fixtures, corrupt deflate streams, escape tests, read-only check, full subprocess MCP flow) |
+| `demo/demo.sh` | Reproducible CLI demo (real output, used for the demo image) |
+| `demo/demo.svg` | Terminal-style demo image rendered from the real demo output |
+| `demo/sample/` | Two tiny sample files used by the demo |
 | `README.md` | English README (this file) |
 | `README.zh-CN.md` | Chinese README |
 | `LICENSE` | MIT |

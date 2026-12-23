@@ -8,6 +8,12 @@
 
 属于 [mcp-plugins](../README.md) 合集。· [English README](README.md)
 
+## 演示
+
+![CLI 演示](demo/demo.svg)
+
+`demo/sample/` 是录制时使用的两个小文件；运行 `bash demo/demo.sh` 可复现同样的输出。搜索、结构概要和分段读取三个工具在这张 44 行终端截图里演示。
+
 ## 功能
 
 - `list_files`：列出文件路径、大小、检测类型；支持子目录、`glob`、深度与数量限制，跳过 `.git`、`node_modules`、`__pycache__`、`venv` 等目录。
@@ -25,6 +31,9 @@
 | --- | --- |
 | `spanpaw_lite.py` | 全部实现（围栏路径、各格式解析、搜索、MCP 服务、CLI） |
 | `tests/test_spanpaw.py` | 25 个 unittest（含最小 docx/xlsx/pptx/zip 样例、损坏 deflate 流、越界测试、只读校验、MCP 子进程全流程） |
+| `demo/demo.sh` | 可复现的 CLI 演示脚本（真实命令输出，用于生成演示图） |
+| `demo/demo.svg` | 用真实演示输出渲染的终端风格演示图 |
+| `demo/sample/` | 演示用的两个小样例文件 |
 | `README.md` | 英文 README |
 | `README.zh-CN.md` | 中文 README（本文件） |
 | `LICENSE` | MIT |
