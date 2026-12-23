@@ -39,6 +39,8 @@
 | `LICENSE` | MIT |
 | `.gitignore` | 忽略缓存等 |
 | `pyproject.toml` | Python 打包元数据（控制台命令 `spanpaw-lite`） |
+| `Dockerfile` | 最小 stdio 容器镜像（带 MCP Registry OCI 归属标签） |
+| `server.json` | MCP Registry 清单（已发布：`io.github.zzhjjd100-dot/spanpaw-lite`，通过 GHCR OCI 镜像） |
 
 ## 环境要求
 
@@ -64,6 +66,8 @@ python3 spanpaw_lite.py --root . list --glob "*.md"
 python3 -m pip install .
 spanpaw-lite --help
 ```
+
+已发布到官方 MCP Registry：`io.github.zzhjjd100-dot/spanpaw-lite`（OCI 镜像 `ghcr.io/zzhjjd100-dot/spanpaw-lite:0.1.0`）。
 
 ## MCP 配置示例
 

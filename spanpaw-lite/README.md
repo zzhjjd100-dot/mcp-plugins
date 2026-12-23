@@ -39,6 +39,8 @@ Part of the [mcp-plugins](../README.md) collection. · [中文说明](README.zh-
 | `LICENSE` | MIT |
 | `.gitignore` | Ignores caches, etc. |
 | `pyproject.toml` | Python packaging metadata (console script `spanpaw-lite`) |
+| `Dockerfile` | Minimal stdio container image with the MCP registry OCI ownership label |
+| `server.json` | MCP Registry manifest (published as `io.github.zzhjjd100-dot/spanpaw-lite` via the GHCR OCI image) |
 
 ## Requirements
 
@@ -64,6 +66,8 @@ Optional isolated install from a checkout:
 python3 -m pip install .
 spanpaw-lite --help
 ```
+
+Published on the official MCP Registry as `io.github.zzhjjd100-dot/spanpaw-lite` (OCI image `ghcr.io/zzhjjd100-dot/spanpaw-lite:0.1.0`).
 
 ## MCP configuration
 
