@@ -1,62 +1,89 @@
 # agent-memory-lite
 
-一个极简的 **agent 长期记忆 MCP 插件**：本地 SQLite 存储，带时间化字段（创建、更新、过期、被替代、软删除），支持中文的纯词法召回，MCP stdio 服务与命令行（CLI）两种用法。**只用 Python 3 标准库，零第三方依赖。**
+[![CI](https://github.com/zzhjjd100-dot/agent-memory-lite/actions/workflows/ci.yml/badge.svg)](https://github.com/zzhjjd100-dot/agent-memory-lite/actions/workflows/ci.yml)
 
-> 灵感来源：[Astrivya/memnoth](https://github.com/Astrivya/memnoth) 的 temporal memory + MCP 组合思路。本项目为独立从零实现，**没有复制其源代码**，只保留最小可用的记忆存取、时间化过期/替代与 MCP 接口。
+A minimal **long-term memory MCP server for AI agents**: a local SQLite file with temporal fields (created, updated, expires, superseded, soft-deleted), Chinese-friendly lexical recall, and both an MCP stdio server and a CLI. **Python 3 standard library only — zero third-party dependencies.**
 
-## 功能
+> Inspired by the temporal-memory + MCP combination in [Astrivya/memnoth](https://github.com/Astrivya/memnoth). This project is an independent implementation written from scratch; it does **not** copy memnoth's source code and keeps only minimal memory storage, temporal expiry/supersession, and an MCP interface.
 
-- 本地 SQLite 单文件数据库；`--db` 参数、`AGENT_MEMORY_DB` 环境变量或默认 `./.agent-memory/memory.sqlite3`。
-- 时间化字段：`created_at`、`updated_at`、`valid_until`、`superseded_by`、`deleted_at`。
-- 过期记忆默认不召回；`include_expired=true` 可查看。
-- `replaces` 替代旧记忆：旧记忆标记过期并写入 `superseded_by`。
-- `forget` 软删除（只写 `deleted_at`，不物理删除）。
-- 纯词法召回（无 embedding）：英文按词、中文按单字 + 相邻二元组，支持 `tags` 过滤；按相关度 / `importance` / 时间排序。
-- `context` 输出可注入的紧凑 Markdown，并有硬字符上限。
-- MCP stdio（newline-delimited JSON-RPC 2.0）：`initialize`、`notifications/initialized`、`tools/list`、`tools/call`、`ping`。
-- CLI 子命令：`serve` / `remember` / `recall` / `forget` / `context` / `stats`。
-- 18 个 `unittest` 用例，含真实子进程的 MCP 全流程。
+[中文说明](README.zh-CN.md)
 
-## 文件
+## Features
 
-| 文件 | 说明 |
+- Local SQLite single-file database; path resolved from `--db`, `AGENT_MEMORY_DB`, or default `./.agent-memory/memory.sqlite3`.
+- Temporal fields: `created_at`, `updated_at`, `valid_until`, `superseded_by`, `deleted_at`.
+- Expired memories are excluded from recall by default; `include_expired=true` shows them.
+- `replaces` supersedes an old memory: the old row is marked expired and linked via `superseded_by`.
+- `forget` is a soft delete (writes `deleted_at`, never physically deletes).
+- Purely lexical recall (no embeddings): ASCII words plus CJK character unigrams and adjacent bigrams, with `tags` filtering; sortable by relevance / `importance` / time.
+- `context` returns compact injectable Markdown with a hard character budget.
+- MCP stdio (newline-delimited JSON-RPC 2.0): `initialize`, `notifications/initialized`, `tools/list`, `tools/call`, `ping`.
+- CLI subcommands: `serve` / `remember` / `recall` / `forget` / `context` / `stats`.
+- 18 `unittest` cases, including a full MCP round trip over a real subprocess.
+
+## Files
+
+| File | Description |
 | --- | --- |
-| `agent_memory_lite.py` | 全部实现（存储、词法召回、MCP 服务、CLI） |
-| `tests/test_memory.py` | unittest 测试（含快速验证） |
-| `README.md` | 本文档 |
+| `agent_memory_lite.py` | Entire implementation (storage, lexical recall, MCP server, CLI) |
+| `tests/test_memory.py` | `unittest` suite (including a real subprocess MCP flow) |
+| `demo/demo.sh` | Reproducible CLI demo (real output, used for the demo image) |
+| `demo/demo.svg` | Terminal-style demo image rendered from the real demo output |
+| `README.md` | English README (this file) |
+| `README.zh-CN.md` | Chinese README |
 | `LICENSE` | MIT |
-| `.gitignore` | 忽略缓存与本地数据库 |
+| `.gitignore` | Ignores caches and local databases |
+| `pyproject.toml` | Python packaging metadata (console script `agent-memory-lite`) |
+| `Dockerfile` | Minimal stdio container image |
+| `server.json` | MCP Registry manifest (prepared; not yet published) |
 
-## 环境要求
+## Requirements
 
-- Python 3.9+（只依赖标准库；使用内置 `sqlite3`、`json`、`argparse`）。
-- 本机验证环境：Python 3.15.2。
+- Python 3.9+ (standard library only: `sqlite3`, `json`, `argparse`).
+- Development environment tested locally: Python 3.15.2. Python 3.9 is verified by CI (see the workflow) rather than only locally.
+- No `pip install` is required to run the script from a checkout.
 
-## 安装
-
-无需 `pip install`。把本目录放到任意位置即可运行，例如：
+## Install / Quick start
 
 ```bash
+git clone https://github.com/zzhjjd100-dot/agent-memory-lite.git
 cd agent-memory-lite
 python3 agent_memory_lite.py --help
 ```
 
-（可选）加执行权限：
+(Optional) make it executable:
 
 ```bash
 chmod +x agent_memory_lite.py
 ./agent_memory_lite.py --help
 ```
 
-### 数据库路径解析顺序
+If you prefer an isolated install from a checkout (optional):
 
-1. `--db PATH`（可写在子命令前或后，子命令后的优先）
-2. 环境变量 `AGENT_MEMORY_DB`
-3. 默认 `./.agent-memory/memory.sqlite3`（相对当前工作目录，目录不存在会自动创建）
+```bash
+python3 -m pip install .
+agent-memory-lite --help
+```
 
-## MCP 配置示例
+### Database path resolution order
 
-通用 MCP 客户端（`mcpServers` 格式）：
+1. `--db PATH` (before or after the subcommand; the one after the subcommand wins)
+2. Environment variable `AGENT_MEMORY_DB`
+3. Default `./.agent-memory/memory.sqlite3` (relative to the current working directory; the directory is created automatically)
+
+## Demo
+
+![CLI demo](demo/demo.svg)
+
+Run it yourself:
+
+```bash
+bash demo/demo.sh
+```
+
+## MCP configuration
+
+Generic MCP client (`mcpServers` format). Replace `/path/to/agent-memory-lite` with the absolute path of your checkout:
 
 ```json
 {
@@ -75,26 +102,26 @@ chmod +x agent_memory_lite.py
 }
 ```
 
-几点说明：
+Notes:
 
-- `command` 建议用 `python3` 的绝对路径（`which python3` 查看），`args` 里脚本路径也建议写绝对路径。
-- 也可以不用 `env`，改为在 `args` 里传 `--db`：`["/path/agent_memory_lite.py", "--db", "/path/memory.sqlite3", "serve"]`。
-- 服务是**本地 stdio**，不监听端口、不需要网络或鉴权；只会在 stderr 输出错误，stdout 只输出 JSON-RPC。
-- 客户端权限/是否自动调用工具由宿主决定，本项目不绕过宿主权限。
+- Prefer the absolute path of `python3` (find it with `which python3`) and an absolute script path in `args`.
+- Alternatively omit `env` and pass `--db` in `args`: `["/path/to/agent-memory-lite/agent_memory_lite.py", "--db", "/path/to/memory.sqlite3", "serve"]`.
+- The server is **local stdio**; it opens no port and needs no network or authentication. Only errors go to stderr; stdout carries JSON-RPC only.
+- Whether a client may call the tools is up to the MCP host; this project does not bypass host permissions.
 
-## MCP 工具表
+## MCP tools
 
-`tools/call` 统一返回 `content:[{"type":"text","text":"..."}]`；工具执行错误（参数不合法、未知工具、ID 不存在等）返回 `isError: true` 并在文本里以 `Error:` 开头。除 `context` 返回 Markdown 外，其余工具返回带缩进的 JSON 文本。
+`tools/call` returns `content:[{"type":"text","text":"..."}]`. Tool execution errors (invalid arguments, unknown tool, missing ID, etc.) return `isError: true` with text starting with `Error:`. Except for `context` (Markdown), tools return indented JSON text.
 
-| 工具 | 参数 | 返回 |
+| Tool | Arguments | Returns |
 | --- | --- | --- |
-| `remember` | `text`（必填，非空）；`tags?`（字符串数组）；`topic?`；`importance` 1–5 默认 3；`source?`；`valid_until?`（ISO-8601）；`replaces?`（旧记忆 ID） | 新建记忆的 JSON 对象；若带 `replaces` 会附带 `"replaces": 旧ID` |
-| `recall` | `query?`；`tags?`（AND 过滤）；`limit` 默认 5（1–100）；`include_expired` 默认 `false` | 记忆对象 JSON 数组，每项多一个 `score`（无 query 时为 0） |
-| `forget` | `id`（必填） | `{"forgotten": id, "status": "deleted" \| "already_deleted", "deleted_at": "..."}` |
-| `context` | `query?`；`limit` 默认 8（1–100）；`max_chars` 默认 1500 | 紧凑 Markdown 字符串（不超过 `max_chars` 个字符） |
-| `stats` | 无 | `{total, active, expired, superseded, deleted, as_of}` |
+| `remember` | `text` (required, non-empty); `tags?` (string array); `topic?`; `importance` 1–5, default 3; `source?`; `valid_until?` (ISO-8601); `replaces?` (old memory ID) | JSON object of the new memory; with `replaces`, also includes `"replaces": old_id` |
+| `recall` | `query?`; `tags?` (AND filter); `limit` default 5 (1–100); `include_expired` default `false` | JSON array of memory objects, each with an extra `score` (`0` when there is no query) |
+| `forget` | `id` (required) | `{"forgotten": id, "status": "deleted" \| "already_deleted", "deleted_at": "..."}` |
+| `context` | `query?`; `limit` default 8 (1–100); `max_chars` default 1500 | Compact Markdown string (at most `max_chars` characters) |
+| `stats` | none | `{total, active, expired, superseded, deleted, as_of}` |
 
-记忆对象的字段：
+Memory object fields:
 
 ```json
 {
@@ -112,40 +139,40 @@ chmod +x agent_memory_lite.py
 }
 ```
 
-`stats` 计数口径：`total` 为全部行（含软删除）；`active` 为未删除且未过期；`expired` 为未删除且 `valid_until <= now`；`superseded` 为未删除且 `superseded_by` 非空（与 `expired` 可能重叠）；`deleted` 为已软删除。`as_of` 是计算时使用的 UTC 时间。
+`stats` counts: `total` is every row (including soft-deleted); `active` is not deleted and not expired; `expired` is not deleted and `valid_until <= now`; `superseded` is not deleted and `superseded_by` is set (may overlap with `expired`); `deleted` is soft-deleted. `as_of` is the UTC time used for the calculation.
 
-### MCP 协议行为
+### MCP protocol behavior
 
-- 传输：每行一条 JSON-RPC 2.0 消息（newline-delimited，非 `Content-Length` 分帧）。
-- 支持：`initialize`、`notifications/initialized`（无响应）、`tools/list`、`tools/call`、`ping`。
-- 通知（无 `id`）一律不回复；`initialize` 回显客户端的 `protocolVersion`（缺省 `2024-11-05`）。
-- JSON 解析失败返回 `-32700`（`id: null`）；未知方法返回 `-32601`；`tools/call` 的 `params`/`arguments` 结构错误返回 `-32602`。
-- 不支持的 MCP 能力（resources、prompts、sampling 等）不在声明内。
-- 设计决定：未知工具名按**工具执行错误**处理（`isError: true`），而不是 JSON-RPC `-32602`。
+- Transport: one JSON-RPC 2.0 message per line (newline-delimited, not `Content-Length` framed).
+- Supported: `initialize`, `notifications/initialized` (no response), `tools/list`, `tools/call`, `ping`.
+- Notifications (no `id`) are never answered; `initialize` echoes the client's `protocolVersion` (default `2024-11-05`).
+- JSON parse failures return `-32700` (`id: null`); unknown methods return `-32601`; malformed `tools/call` `params`/`arguments` return `-32602`.
+- Unsupported MCP capabilities (resources, prompts, sampling, etc.) are not advertised.
+- Design choice: an unknown tool name is treated as a **tool execution error** (`isError: true`), not JSON-RPC `-32602`.
 
-## 时间语义
+## Temporal semantics
 
-- 所有时间以 UTC 存储，格式 `YYYY-MM-DDTHH:MM:SSZ`（秒精度；JSON 取整后丢弃微秒）。
-- `valid_until` 输入接受 ISO-8601：带 `Z`、带偏移（如 `+08:00`）、无时区（按 UTC 处理）、仅日期（按当天 00:00:00 UTC）。输出统一归一化为 UTC `Z`；空字符串/空白视为无过期。
-- 过期判定：`valid_until IS NOT NULL AND valid_until <= now`。默认 `recall` 和 `context` 不返回过期记忆；`recall(include_expired=true)` 可查看（会带 `superseded_by` 等字段）。`context` 没有 `include_expired` 参数，永远只取活跃记忆。
-- `replaces`：在一个事务里新建记忆并把旧记忆的 `valid_until` 设为 `min(旧 valid_until, now)`、`superseded_by` 设为新 ID、更新 `updated_at`；**不会延长**旧记忆原本更早的过期时间，也不物理删除旧记录。`replaces` 指向不存在或已软删除的 ID 会报错，且不会新建记忆。
-- `forget`：只写 `deleted_at` 与 `updated_at`；已删除记忆不再被 `recall` / `context` 返回（即使 `include_expired=true`）。重复 `forget` 幂等，返回 `already_deleted`；不存在的 ID 报错。
-- 没有"恢复删除 / 取消过期 / 物理清理"接口。
+- All times are stored in UTC as `YYYY-MM-DDTHH:MM:SSZ` (second precision; microseconds are dropped on JSON serialization).
+- `valid_until` accepts ISO-8601: with `Z`, with an offset (e.g. `+08:00`), without a timezone (interpreted as UTC), or date-only (midnight UTC). Output is normalized to UTC `Z`; empty/whitespace input means no expiry.
+- Expiry check: `valid_until IS NOT NULL AND valid_until <= now`. `recall` and `context` exclude expired memories by default; `recall(include_expired=true)` shows them (with `superseded_by` etc.). `context` has no `include_expired` argument and always uses active memories only.
+- `replaces`: in one transaction, creates the new memory and sets the old memory's `valid_until` to `min(old valid_until, now)`, `superseded_by` to the new ID, and updates `updated_at`. It **never extends** an earlier expiry and never physically deletes the old row. A `replaces` pointing to a missing or soft-deleted ID returns an error and creates nothing.
+- `forget`: writes only `deleted_at` and `updated_at`; deleted memories are never returned by `recall` / `context` (even with `include_expired=true`). Repeating `forget` is idempotent (`already_deleted`); a missing ID errors.
+- There is no "undelete / unexpire / purge" interface.
 
-## 召回与排序（纯词法）
+## Recall and ranking (purely lexical)
 
-对 `query` 做小写归一后抽取词元：
+Tokenize `query` after lowercasing:
 
-- ASCII 字母/数字/下划线连续串（`[a-z0-9_]+`）：权重 2；
-- 连续汉字串（CJK 统一表意文字范围）：每个单字权重 1，每个相邻二元组权重 2。
+- Contiguous ASCII letters/digits/underscores (`[a-z0-9_]+`): weight 2;
+- Contiguous CJK ideograph runs: weight 1 per character, weight 2 per adjacent bigram.
 
-对每条候选记忆，把 `text`、`topic`、`tags` 的词元合并为文档词元集合；`score` 等于"在文档中出现的 query 词元权重之和"。`query` 为空或缺失时不过滤，`score = 0`。
+For each candidate, merge tokens from `text`, `topic`, and `tags` into a document token set; `score` is the sum of weights of query tokens present in the document. An empty or missing query applies no filter and returns `score = 0`.
 
-排序：`score` 降序 → `importance` 降序 → `created_at` 降序 → `id` 降序。`limit` 默认 `recall=5`、`context=8`，上限 100。`tags` 过滤为 **AND**（记忆必须包含全部指定标签），标签统一 `strip` 并转小写、去重（逗号分隔字符串也可用）。
+Sort order: `score` desc → `importance` desc → `created_at` desc → `id` desc. `limit` defaults to `recall=5` / `context=8`, max 100. `tags` filtering is **AND** (a memory must contain every requested tag); tags are `strip`ped, lowercased, and deduplicated (a comma-separated string also works).
 
-> 例：query「喜欢喝什么茶」会抽出单字 `喜/欢/喝/什/么/茶` 与二元组 `喜欢/欢喝/喝什/什么/么茶`，能与「用户喜欢喝绿茶，尤其是龙井」中的 `喜欢`、`欢`、`喝` 等词元命中。
+> Example: the query 「喜欢喝什么茶」 yields unigrams `喜/欢/喝/什/么/茶` and bigrams `喜欢/欢喝/喝什/什么/么茶`, matching `喜欢`, `欢`, `喝`, etc. in 「用户喜欢喝绿茶，尤其是龙井」.
 
-## context 输出格式
+## `context` output format
 
 ```markdown
 ## Memory
@@ -154,71 +181,80 @@ chmod +x agent_memory_lite.py
 - 周五下午有项目周会 (#2)
 ```
 
-- 头固定为 `## Memory` + 空行，每条记忆一行；正文中的换行/连续空白压成单个空格。
-- 每条格式：`- {text} (#{id}; tags: {tag1}, {tag2})`；没有 tags 时省略 `; tags: ...` 部分。
-- `max_chars` 是**字符数**硬上限（不是 UTF-8 字节数，也不是 token 数）。按排序依次放入完整条目；放不下时保留能放下的前缀并把最后一条截断、末尾加 `…` 后停止。
-- 没有任何内容、或 `max_chars` 连标题加一行都容不下时返回空字符串（CLI 无输出）。
+- Header is fixed as `## Memory` + a blank line; one line per memory; newlines/whitespace inside a memory are collapsed to single spaces.
+- Each line: `- {text} (#{id}; tags: {tag1}, {tag2})`; the `; tags: ...` part is omitted when there are no tags.
+- `max_chars` is a hard limit in **characters** (not UTF-8 bytes and not tokens). Entries are added in sorted order; when the next one does not fit, the prefix that fits is kept, the last entry is truncated with a trailing `…`, and generation stops.
+- Returns an empty string (no CLI output) when there is nothing to show or when `max_chars` cannot hold even the header plus one line.
 
-## CLI 用法
+## CLI usage
 
 ```bash
-# 存储（输出 JSON）
+# Store (JSON output)
 python3 agent_memory_lite.py --db ./my.sqlite3 remember "用户喜欢喝绿茶，尤其是龙井" \
   --tags 偏好,饮食 --topic 饮食 --importance 4 --source 对话
 
-# 按中文问题召回（输出 JSON 数组）
+# Recall with a Chinese question (JSON array)
 python3 agent_memory_lite.py --db ./my.sqlite3 recall "喜欢喝什么茶" --tags 偏好 --limit 5
 
-# 查看过期/被替代的记忆
+# Show expired / superseded memories
 python3 agent_memory_lite.py --db ./my.sqlite3 recall "旧地址" --include-expired
 
-# 软删除
+# Soft delete
 python3 agent_memory_lite.py --db ./my.sqlite3 forget 1
 
-# 生成可注入上下文（输出 Markdown）
+# Generate injectable context (Markdown)
 python3 agent_memory_lite.py --db ./my.sqlite3 context "绿茶" --limit 8 --max-chars 1500
 
-# 统计（输出 JSON）
+# Stats (JSON)
 python3 agent_memory_lite.py --db ./my.sqlite3 stats
 
-# 通过环境变量指定数据库并启动 MCP stdio 服务
+# Start the MCP stdio server with a database path from the environment
 AGENT_MEMORY_DB=./my.sqlite3 python3 agent_memory_lite.py serve
 ```
 
-- `--db` 可放在子命令前或后（写在子命令后时优先）。
-- `remember` 的 `--replaces ID` 用于替代旧记忆；`--valid-until ISO` 设置过期时间。
-- `recall` / `context` 的查询词可省略（列出全部活跃记忆）。
-- `context` 输出 Markdown，没有内容时不输出；其余子命令输出 JSON。
-- 参数/校验错误把 `Error: ...` 写到 stderr，退出码 2，stdout 不输出。
+- `--db` may appear before or after the subcommand (the one after wins).
+- `remember --replaces ID` supersedes an old memory; `--valid-until ISO` sets an expiry.
+- The query for `recall` / `context` may be omitted (lists all active memories).
+- `context` prints Markdown (nothing when empty); the other subcommands print JSON.
+- Argument/validation errors write `Error: ...` to stderr, exit with code 2, and print nothing on stdout.
 
-## 测试
+## Tests
 
 ```bash
-cd agent-memory-lite
 python3 -m unittest discover -s tests -v
 ```
 
-当前结果：**18 tests, OK**（0 失败）。覆盖：
+Current local result: **18 tests, OK** (0 failures). Coverage:
 
-- 中文 `remember` + `recall`（含英文词元、空查询、无关查询）
-- `tags` 过滤（AND、小写归一）、`importance`、相关度与时间排序
-- `valid_until` 过期/`include_expired`、时区归一化、日期/naive 时间
-- `replaces` 替代与 `superseded_by`、不延长更早过期、非法替代
-- `forget` 软删除、幂等、已删除永不被召回
-- `context` 格式、`limit`、空结果、`max_chars` 硬上限与截断
-- 参数校验错误
-- 真实子进程：`initialize` → `notifications/initialized` → `tools/list` → `tools/call(remember)` → `tools/call(recall)` → `context` → 错误 `isError` → `stats` → `forget` → `ping`，并验证 JSON 解析错误、未知方法、非法参数后服务仍可用、stderr 为空
-- CLI 各子命令、环境变量、默认数据库路径、`--db` 覆盖
+- Chinese `remember` + `recall` (English tokens, empty query, unrelated query)
+- `tags` filtering (AND, lowercase normalization), `importance`, relevance and time sorting
+- `valid_until` expiry / `include_expired`, timezone normalization, date-only / naive times
+- `replaces` supersession and `superseded_by`, not extending an earlier expiry, invalid replacement
+- `forget` soft delete, idempotency, deleted memories never recalled
+- `context` format, `limit`, empty result, `max_chars` hard limit and truncation
+- argument validation errors
+- real subprocess: `initialize` → `notifications/initialized` → `tools/list` → `tools/call(remember)` → `tools/call(recall)` → `context` → `isError` → `stats` → `forget` → `ping`, plus JSON parse errors, unknown methods, malformed params, and service still usable afterwards with empty stderr
+- CLI subcommands, environment variable, default database path, `--db` override
 
-## 已知限制与风险
+## Known limitations and risks
 
-- **纯词法**：没有 embedding、语义相似、同义词、拼音、繁简转换或停用词；换一种说法可能召回不到。中文单字权重会带来误召回（如查「旧」可能命中含「旧」的其它记忆）。
-- **分词范围**：只对 ASCII 字母数字和 CJK 汉字做词元切分；其它文字（日文假名、韩文、西里尔字母等）基本不会被检索到；无 query 时仍能按 importance/时间列出。
-- **纯文本明文存储**：SQLite 文件未加密，不要写入密码、密钥等敏感信息；数据库路径与文件权限由使用者自行管理。
-- **并发**：未启用 WAL，仅设置 `busy_timeout=5000ms`；多个进程高频并发写可能遇到 `database is locked`（尤其网络盘）。MCP 服务本身单线程、逐行处理，不支持批量 JSON-RPC 或并行请求。
-- **无分页**：`limit` 上限 100，没有 offset/cursor；大量记忆时无法翻页。
-- **无更新/恢复接口**：修改只能 `replaces` 新建记录；`forget` 不可撤销；没有物理清理命令（数据文件会保留软删除行，需手动 `VACUUM`/删库）。
-- **时间精度与时钟**：秒精度、依赖系统 UTC 时间；`valid_until` 恰好等于当前秒即视为过期；无时区输入按 UTC 解释，可能与用户本地预期差若干小时。
-- **context 截断**：按字符数截断，可能截断在词/标签中间；不保证 token 数不超模型限制，`max_chars` 需按模型自行留余量；被截断的条目没有完整元数据。
-- **MCP 范围**：只实现 tools 相关方法与 `ping`，不支持 resources/prompts/sampling/roots、进度通知、取消和 JSON-RPC 批量请求；只使用换行分隔帧（不是 `Content-Length` 帧）；`initialize` 直接回显客户端版本号，不做版本协商校验。
-- **安全边界**：仅本地 stdio，无网络监听与鉴权；工具调用是否被允许由 MCP 宿主决定。
+- **Purely lexical**: no embeddings, semantic similarity, synonyms, pinyin, traditional/simplified conversion, or stopwords; a paraphrase may miss. Chinese unigram matching causes false positives (e.g. querying 「旧」 can hit other memories containing 「旧」).
+- **Query tokenization edge case**: a query made only of punctuation/whitespace (or other non-tokenized characters) yields zero tokens and behaves like an empty query, returning active memories sorted by importance/time.
+- **Token script coverage**: only ASCII alphanumerics and CJK ideographs are tokenized; other scripts (kana, Hangul, Cyrillic, etc.) are basically not searchable. Without a query, memories are still listed by importance/time.
+- **Tag edge case**: tags supplied as a comma-separated string (or a string containing commas inside an array) are split on commas, so a tag cannot itself contain a comma.
+- **Plaintext storage**: the SQLite file is not encrypted; do not store passwords or secrets. The database path and file permissions are the user's responsibility.
+- **Concurrency**: WAL is not enabled, only `busy_timeout=5000ms`; frequent concurrent writes from multiple processes may hit `database is locked` (especially on network filesystems). The MCP server is single-threaded and processes lines sequentially; no batch JSON-RPC or parallel requests.
+- **No pagination**: `limit` caps at 100; there is no offset/cursor, so large stores cannot be paged.
+- **No update / restore API**: edits require `replaces`; `forget` is irreversible; there is no purge command (soft-deleted rows stay in the file until manual `VACUUM`/deletion).
+- **Time precision and clock**: second precision, depends on the system UTC clock; `valid_until` equal to the current second counts as expired; timezone-less input is interpreted as UTC, which may differ from local expectations by hours.
+- **`context` truncation**: truncates by characters and may cut inside a word/tag; it does not guarantee a token limit; tune `max_chars` for your model. Truncated entries lose complete metadata.
+- **MCP scope**: only tools methods and `ping`; no resources/prompts/sampling/roots, progress notifications, cancellation, or JSON-RPC batch requests; newline-delimited framing only (not `Content-Length`); `initialize` echoes the client version without negotiation checks.
+- **Security boundary**: local stdio only; no network listener or authentication; whether tools may be called is decided by the MCP host.
+- **Platform support**: verified locally on Python 3.15.2; Python 3.9+ is declared and exercised in CI. Other Python versions and platforms were not tested locally.
+
+## Credits
+
+- Inspiration: [Astrivya/memnoth](https://github.com/Astrivya/memnoth) (temporal memory + MCP). Independent implementation; no source code copied.
+- License: [MIT](LICENSE)
+
+<!-- mcp-name: io.github.zzhjjd100-dot/agent-memory-lite -->
