@@ -24,11 +24,26 @@ jobs:
             image: agent-memory-lite
           - dir: spanpaw-lite
             image: spanpaw-lite
+          - dir: signal-brief-lite
+            image: signal-brief-lite
+          - dir: plancraft-lite
+            image: plancraft-lite
 
     steps:
       - uses: actions/checkout@v4
 
+      - name: Check if this version is already published
+        id: check
+        working-directory: ${{ matrix.dir }}
+        run: |
+          NAME=$(python3 -c "import json;print(json.load(open('server.json'))['name'])")
+          VERSION=$(python3 -c "import json;print(json.load(open('server.json'))['version'])")
+          EXISTS=$(curl -fsSL "https://registry.modelcontextprotocol.io/v0.1/servers?search=$NAME" | python3 -c "import json,sys; n='$NAME'; v='$VERSION'; d=json.load(sys.stdin); print('1' if any(s.get('server',{}).get('name')==n and s.get('server',{}).get('version')==v for s in d.get('servers',[])) else '0')")
+          echo "$NAME $VERSION exists=$EXISTS"
+          echo "exists=$EXISTS" >> "$GITHUB_OUTPUT"
+
       - name: Log in to GitHub Container Registry
+        if: steps.check.outputs.exists != '1'
         uses: docker/login-action@v3
         with:
           registry: ghcr.io
@@ -36,25 +51,30 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Build and push image
+        if: steps.check.outputs.exists != '1'
         run: |
-          IMAGE="ghcr.io/zzhjjd100-dot/${{ matrix.image }}:$(python3 -c "import json; print(json.load(open('${{ matrix.dir }}/server.json'))['version'])")"
-          echo "IMAGE=$IMAGE" >> "$GITHUB_ENV"
+          VERSION=$(python3 -c "import json;print(json.load(open('${{ matrix.dir }}/server.json'))['version'])")
+          IMAGE="ghcr.io/zzhjjd100-dot/${{ matrix.image }}:$VERSION"
           docker build -t "$IMAGE" -f "${{ matrix.dir }}/Dockerfile" "${{ matrix.dir }}"
           docker push "$IMAGE"
 
       - name: Install mcp-publisher
+        if: steps.check.outputs.exists != '1'
         run: |
           curl -fsSL "https://github.com/modelcontextprotocol/registry/releases/latest/download/mcp-publisher_linux_amd64.tar.gz" | tar xz mcp-publisher
           sudo mv mcp-publisher /usr/local/bin/
           mcp-publisher --help | head -5
 
       - name: Validate server.json
+        if: steps.check.outputs.exists != '1'
         working-directory: ${{ matrix.dir }}
         run: mcp-publisher validate
 
       - name: Login with GitHub OIDC
+        if: steps.check.outputs.exists != '1'
         run: mcp-publisher login github-oidc
 
       - name: Publish to MCP Registry
+        if: steps.check.outputs.exists != '1'
         working-directory: ${{ matrix.dir }}
         run: mcp-publisher publish
