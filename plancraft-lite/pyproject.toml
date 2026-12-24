@@ -1,0 +1,35 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "plancraft-lite"
+version = "0.1.0"
+description = "Local task and scheduling MCP plugin for AI agents: SQLite projects, tasks, dependency DAG, stdlib only."
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+authors = [{ name = "zzhjjd100-dot" }]
+keywords = ["mcp", "mcp-server", "ai-agents", "python", "local-first"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3 :: Only",
+    "Topic :: Software Development :: Libraries",
+    "Topic :: Utilities",
+]
+
+[project.urls]
+Homepage = "https://github.com/zzhjjd100-dot/mcp-plugins/tree/main/plancraft-lite"
+Repository = "https://github.com/zzhjjd100-dot/mcp-plugins"
+Issues = "https://github.com/zzhjjd100-dot/mcp-plugins/issues"
+
+[project.scripts]
+plancraft-lite = "plancraft_lite:main"
+
+[tool.setuptools]
+py-modules = ["plancraft_lite"]

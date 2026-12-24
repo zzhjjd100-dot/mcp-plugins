@@ -1,0 +1,21 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.zzhjjd100-dot/plancraft-lite",
+  "title": "PlanCraft Lite",
+  "description": "Local task and scheduling MCP server: projects, tasks, dependency DAG, schedules.",
+  "version": "0.1.0",
+  "repository": {
+    "url": "https://github.com/zzhjjd100-dot/mcp-plugins",
+    "source": "github",
+    "subfolder": "plancraft-lite"
+  },
+  "packages": [
+    {
+      "registryType": "oci",
+      "identifier": "ghcr.io/zzhjjd100-dot/plancraft-lite:0.1.0",
+      "transport": {
+        "type": "stdio"
+      }
+    }
+  ]
+}
