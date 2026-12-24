@@ -16,9 +16,17 @@ What it does
 * Produces a Markdown briefing from stored items. It never calls an LLM and
   never fetches article full text: summaries are the cleaned/truncated
   descriptions provided by the feeds themselves.
+* Builds a daily hot-topic ranking (``hot_topics``) from stored titles using
+  only stdlib heuristics: English words/adjacent word pairs, 2-4 character
+  CJK n-grams with stop-word/particle filtering, title grouping and
+  multi-source counts, ranked by mentions, source diversity and freshness.
+* Keeps a watched-topic list (SQLite ``topics`` table) and reports matches
+  for one topic or every watched topic (counts, source distribution,
+  representative items, by-day buckets and a timeline) via ``track_topic``.
 * Exposes both an MCP stdio server (newline-delimited JSON-RPC 2.0) and a
   CLI (serve / add-feed / list-feeds / refresh / list / search / brief /
-  stats).
+  stats / hot-topics / add-topic / remove-topic / list-topics /
+  track-topic).
 
 Inspired by ChengTang1205/signal-brief (https://github.com/ChengTang1205/signal-brief)
 and its RSS aggregation + dedup + briefing + MCP idea. This is an independent
@@ -47,13 +55,13 @@ from datetime import datetime, timedelta, timezone
 from html.parser import HTMLParser
 from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 SERVER_NAME = "signal-brief-lite"
 DEFAULT_PROTOCOL_VERSION = "2024-11-05"
 
 DEFAULT_DB_RELATIVE = os.path.join(".signal-brief", "signals.sqlite3")
 DEFAULT_FEEDS_RELATIVE = os.path.join(".signal-brief", "feeds.json")
-USER_AGENT = "SignalBriefLite/0.1.0 (local RSS/Atom briefing reader; Python urllib)"
+USER_AGENT = "SignalBriefLite/0.2.0 (local RSS/Atom briefing reader; Python urllib)"
 DEFAULT_TIMEOUT = 15.0
 MAX_TIMEOUT = 120.0
 MAX_FEED_BYTES = 2 * 1024 * 1024
@@ -73,6 +81,20 @@ DEFAULT_BRIEF_LIMIT = 10
 MAX_BRIEF_LIMIT = 100
 MAX_BRIEF_HOURS = 24 * 365
 
+DEFAULT_HOT_HOURS = 24
+DEFAULT_HOT_LIMIT = 10
+MAX_HOT_LIMIT = 50
+DEFAULT_HOT_MIN_COUNT = 2
+DEFAULT_HOT_MIN_SOURCES = 2
+MAX_HOT_MIN_COUNT = 1000
+MAX_HOT_MIN_SOURCES = 500
+HOT_REP_LIMIT = 2
+
+DEFAULT_TOPIC_HOURS = 24
+TOPIC_MAX_CHARS = 80
+TOPIC_REP_LIMIT = 3
+TOPIC_TIMELINE_LIMIT = 50
+
 TRACKING_PARAMS = frozenset(
     {
         "fbclid", "gclid", "dclid", "gbraid", "wbraid", "msclkid",
@@ -82,6 +104,7 @@ TRACKING_PARAMS = frozenset(
 )
 CJK_RE = re.compile(r"[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]+")
 WORD_RE = re.compile(r"[a-z0-9]+")
+EN_TOPIC_TOKEN_RE = re.compile(r"[A-Za-z0-9]+(?:[-_+][A-Za-z0-9]+)*")
 WS_RE = re.compile(r"\s+")
 INT_RE = re.compile(r"^[+-]?\d+$")
 DURATION_RE = re.compile(r"^(\d+)([hdw])$", re.IGNORECASE)
@@ -92,6 +115,58 @@ BLOCK_TAGS = frozenset(
         "h1", "h2", "h3", "h4", "h5", "h6", "blockquote", "pre",
         "section", "article", "header", "footer", "hr",
     }
+)
+
+# Stop words / glue words for the dependency-free hot-topic heuristic.
+# These are deliberately generic news words, not names of topics people
+# usually want to track (so e.g. "AI", "company"/"公司", "launch"/"发布",
+# "report"/"报告" never become a hot topic on their own).
+HOT_EN_STOPWORDS = frozenset(
+    """
+    a an the and or but if then than so such as at by for from in into of on
+    onto over after before under about above across against along among around
+    behind below beneath beside between beyond during through throughout to
+    toward towards up upon with within without per via vs is am are was were
+    be been being do does did done has have had having will would shall should
+    can could may might must not no nor only own same too very just also even
+    still yet ever never again once here there when where why how what which
+    who whom whose this that these those it its itself he him his himself she
+    her hers herself they them their theirs themselves we us our ours
+    ourselves you your yours yourself yourselves i me my mine myself all any
+    both each every few many much more most other others some one two three
+    first second third new news latest update updates updated today yesterday
+    tomorrow week weekly month monthly year yearly day daily report reports
+    reported reporting say says said according announce announces announced
+    launch launches launched release releases released introduce introduces
+    introduced unveil unveils unveiled show shows showed shown plan plans
+    planned make makes made get gets got give gives given take takes taken
+    come comes came go goes went use uses used using find finds found call
+    calls called help helps helped set sets add adds added see sees seen look
+    looks need needs want wants like know knows think thinks time times way
+    ways thing things people person company companies firm firms startup
+    startups ai tech technology technologies business businesses world global
+    international national local government state states country countries
+    market markets industry industries sector sectors video videos photo
+    photos live breaking exclusive opinion analysis review guide watch read
+    """.split()
+)
+
+# Multi-character CJK news / function words. Matching characters are blocked
+# (not just whole candidates) before n-grams are generated, so a title such
+# as "苹果发布新品手机" yields "苹果" and "新品/手机/新品手机", never "果发".
+HOT_CJK_STOPWORDS = (
+    "公司", "企业", "集团", "平台", "官方", "网友", "用户", "记者", "编辑",
+    "来源", "消息", "新闻", "报道", "快讯", "独家", "热点", "关注", "评论",
+    "分析", "观察", "解读", "报告", "发布", "宣布", "推出", "上市", "最新",
+    "今日", "今天", "昨日", "昨天", "本周", "上周", "今年", "去年", "明年",
+    "目前", "近日", "日前", "以及", "表示", "显示", "透露", "认为", "指出",
+    "强调", "介绍", "综合", "转载", "编译", "专题", "系列", "视频", "图片",
+    "直播", "研究人员", "数据显示", "专家表示", "有关",
+)
+
+HOT_CJK_PARTICLE_CHARS = frozenset(
+    "的了和与及在是为将已被把从到等也都就而并或于之其这那有无不吗呢啊吧着"
+    "过得地很更最又还再只才让给向往由以因但却是虽然如若则即且"
 )
 
 
@@ -333,6 +408,132 @@ def doc_token_set(text: Optional[str]) -> set:
         for index in range(len(run) - 1):
             tokens.add(run[index : index + 2])
     return tokens
+
+
+# ---------------------------------------------------------------------------
+# Topic / hot-topic helpers (stdlib heuristics only)
+# ---------------------------------------------------------------------------
+
+
+def _parse_stored_dt(value: str) -> datetime:
+    return datetime.strptime(value, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+
+
+def clean_topic_keyword(value: Any) -> str:
+    """Validate a watched-topic keyword and return its display form."""
+    if not isinstance(value, str):
+        raise SignalBriefError("topic must be a string")
+    display = WS_RE.sub(" ", unicodedata.normalize("NFKC", value)).strip()
+    if not display:
+        raise SignalBriefError("topic must be a non-empty string")
+    if len(display) > TOPIC_MAX_CHARS:
+        raise SignalBriefError(f"topic must be at most {TOPIC_MAX_CHARS} characters")
+    if not query_terms(display):
+        raise SignalBriefError(
+            "topic must contain at least one letter, digit or Chinese character"
+        )
+    return display
+
+
+def normalize_topic_key(keyword: Any) -> str:
+    """Case/width-insensitive key used for topic de-duplication."""
+    if not isinstance(keyword, str):
+        raise SignalBriefError("topic must be a string")
+    text = unicodedata.normalize("NFKC", keyword)
+    return WS_RE.sub(" ", text).strip().lower()
+
+
+def topic_matches(tokens: set, keyword: str) -> bool:
+    """True when every lexical term of ``keyword`` exists in ``tokens``.
+
+    English words and CJK bigrams are combined with AND, so "量子计算"
+    requires all of 量子/子计/计算 and does not match a lone 量子 or 计算.
+    """
+    terms = query_terms(keyword)
+    return bool(terms) and all(term in tokens for term in terms)
+
+
+def _hot_cjk_terms(run: str) -> List[str]:
+    """2-4 character CJK n-grams from the unblocked segments of one run."""
+    if len(run) < 2:
+        return []
+    if len(run) > 160:  # titles are capped at 300 chars; keep it bounded
+        run = run[:160]
+    n = len(run)
+    blocked = [ch in HOT_CJK_PARTICLE_CHARS for ch in run]
+    for word in HOT_CJK_STOPWORDS:
+        wlen = len(word)
+        start = 0
+        while True:
+            index = run.find(word, start)
+            if index < 0:
+                break
+            for pos in range(index, index + wlen):
+                blocked[pos] = True
+            start = index + 1
+    terms: List[str] = []
+    i = 0
+    while i < n:
+        if blocked[i]:
+            i += 1
+            continue
+        j = i
+        while j < n and not blocked[j]:
+            j += 1
+        segment = run[i:j]
+        for size in (2, 3, 4):
+            if len(segment) < size:
+                continue
+            for k in range(len(segment) - size + 1):
+                terms.append(segment[k : k + size])
+        i = j
+    return terms
+
+
+def hot_title_terms(title: Optional[str]) -> Dict[str, str]:
+    """Return ``{canonical_term: surface_form}`` candidates for one title.
+
+    English: alphanumeric tokens (hyphenated compounds such as ``gpt-5`` stay
+    one token) plus adjacent word pairs when both words are eligible.
+    CJK: 2-4 character n-grams inside segments not covered by stop words or
+    particles. Terms are de-duplicated within one title.
+    """
+    terms: Dict[str, str] = {}
+    text = WS_RE.sub(" ", unicodedata.normalize("NFKC", title or "")).strip()
+    if not text:
+        return terms
+    tokens = [(m.group(0).lower(), m.group(0)) for m in EN_TOPIC_TOKEN_RE.finditer(text)]
+    eligible: List[bool] = []
+    for low, _surface in tokens:
+        eligible.append(
+            len(low) >= 2 and not low.isdigit() and low not in HOT_EN_STOPWORDS
+        )
+    for (low, surface), ok in zip(tokens, eligible):
+        if ok:
+            terms.setdefault(low, surface)
+    for index in range(len(tokens) - 1):
+        if not (eligible[index] and eligible[index + 1]):
+            continue
+        low1, surface1 = tokens[index]
+        low2, surface2 = tokens[index + 1]
+        terms.setdefault(low1 + " " + low2, surface1 + " " + surface2)
+    for run in CJK_RE.findall(text):
+        for gram in _hot_cjk_terms(run):
+            terms.setdefault(gram, gram)
+    return terms
+
+
+def _hot_terms_overlap(left: str, right: str) -> bool:
+    """Whether two candidate topics are the same or one contains the other."""
+    if left == right:
+        return True
+    if left.isascii() and right.isascii():
+        l_tokens = set(left.split(" "))
+        r_tokens = set(right.split(" "))
+        return l_tokens <= r_tokens or r_tokens <= l_tokens
+    if not left.isascii() and not right.isascii():
+        return left in right or right in left
+    return False
 
 
 # ---------------------------------------------------------------------------
@@ -901,6 +1102,12 @@ CREATE TABLE IF NOT EXISTS fetch_log (
     items_merged     INTEGER NOT NULL DEFAULT 0,
     error            TEXT
 );
+CREATE TABLE IF NOT EXISTS topics (
+    id               INTEGER PRIMARY KEY AUTOINCREMENT,
+    keyword          TEXT    NOT NULL,
+    keyword_norm     TEXT    NOT NULL UNIQUE,
+    created_at       TEXT    NOT NULL
+);
 """
 
 
@@ -956,6 +1163,104 @@ def _item_dict(row: sqlite3.Row, score: Optional[int] = None) -> Dict[str, Any]:
     if score is not None:
         result["score"] = score
     return result
+
+
+def _row_sources(row: sqlite3.Row) -> List[str]:
+    sources = _item_sources(row)
+    return sources if sources else ["未知来源"]
+
+
+def _row_item_ref(row: sqlite3.Row) -> Dict[str, Any]:
+    sources = _row_sources(row)
+    return {
+        "title": row["title"],
+        "source": sources[0],
+        "sources": sources,
+        "published_at": row["published_at"],
+        "effective_at": row["effective_at"],
+        "link": row["link"],
+    }
+
+
+def _group_rows_by_title(rows: Sequence[sqlite3.Row]) -> List[Dict[str, Any]]:
+    """Group window rows by normalized title (fallback: link / row id).
+
+    Rows are expected newest-first. Sources are unioned in first-seen order;
+    effective_at/published_at keep the newest value, and repeated rows with
+    the same normalized title count once for hot topics.
+    """
+    groups: Dict[str, Dict[str, Any]] = {}
+    order: List[str] = []
+    for row in rows:
+        title_norm = row["title_norm"] or normalize_title(row["title"])
+        if title_norm:
+            key = "title:" + title_norm
+        else:
+            norm_link = row["normalized_link"] or normalize_link(row["link"])
+            key = ("link:" + norm_link) if norm_link else ("id:" + str(row["id"]))
+        group = groups.get(key)
+        if group is None:
+            group = {
+                "_key": key,
+                "id": row["id"],
+                "title": row["title"],
+                "link": row["link"],
+                "published_at": row["published_at"],
+                "effective_at": row["effective_at"],
+                "title_norm": title_norm,
+                "sources": [],
+            }
+            groups[key] = group
+            order.append(key)
+        else:
+            if row["effective_at"] > group["effective_at"]:
+                group["effective_at"] = row["effective_at"]
+                group["id"] = row["id"]
+                if row["title"]:
+                    group["title"] = row["title"]
+                if row["link"]:
+                    group["link"] = row["link"]
+            if row["published_at"] and (
+                group["published_at"] is None or row["published_at"] > group["published_at"]
+            ):
+                group["published_at"] = row["published_at"]
+        for source in _row_sources(row):
+            if source not in group["sources"]:
+                group["sources"].append(source)
+    return [groups[key] for key in order]
+
+
+def _group_item_ref(group: Mapping[str, Any]) -> Dict[str, Any]:
+    return {
+        "title": group["title"],
+        "source": group["sources"][0],
+        "sources": list(group["sources"]),
+        "published_at": group["published_at"],
+        "effective_at": group["effective_at"],
+        "link": group["link"],
+    }
+
+
+def _pick_representatives(
+    groups_newest_first: Sequence[Dict[str, Any]], limit: int
+) -> List[Dict[str, Any]]:
+    """Newest first; the second pick prefers a different primary source."""
+    if not groups_newest_first or limit <= 0:
+        return []
+    chosen = [groups_newest_first[0]]
+    first_source = groups_newest_first[0]["sources"][0]
+    if limit > 1:
+        for group in groups_newest_first[1:]:
+            if group["sources"][0] != first_source:
+                chosen.append(group)
+                break
+    for group in groups_newest_first[1:]:
+        if len(chosen) >= limit:
+            break
+        if any(group is picked for picked in chosen):
+            continue
+        chosen.append(group)
+    return [_group_item_ref(group) for group in chosen[:limit]]
 
 
 def _dedup_key(
@@ -1569,6 +1874,356 @@ class SignalBrief:
             ],
         }
 
+    # -- hot topics / topic watch -----------------------------------------
+
+    def _report_window(
+        self, hours: Any, since: Any, default_hours: int
+    ) -> Dict[str, Any]:
+        if hours is not None and since is not None:
+            raise SignalBriefError("provide either hours or since, not both")
+        now_dt = self._now_dt()
+        if since is not None:
+            if not isinstance(since, str):
+                raise SignalBriefError("since must be a string")
+            if not since.strip():
+                raise SignalBriefError("since must not be empty")
+            cutoff = parse_since(since, now_dt)
+            if cutoff is None:  # pragma: no cover - guarded above
+                raise SignalBriefError("since must not be empty")
+            window: Dict[str, Any] = {"since": cutoff}
+        else:
+            hours_value = _int_in_range(
+                default_hours if hours is None else hours, "hours", 1, MAX_BRIEF_HOURS
+            )
+            cutoff = fmt_datetime(now_dt - timedelta(hours=hours_value))
+            window = {"hours": hours_value}
+        return {
+            "generated_at": fmt_datetime(now_dt),
+            "window": window,
+            "cutoff": cutoff,
+            "now_dt": now_dt,
+        }
+
+    @staticmethod
+    def _window_payload(window: Mapping[str, Any]) -> Dict[str, Any]:
+        return {
+            "generated_at": window["generated_at"],
+            "window": window["window"],
+            "cutoff": window["cutoff"],
+        }
+
+    def _window_rows(self, cutoff: str) -> List[sqlite3.Row]:
+        return self.conn.execute(
+            "SELECT * FROM items WHERE effective_at >= ? ORDER BY effective_at DESC, id DESC",
+            (cutoff,),
+        ).fetchall()
+
+    def hot_topics(
+        self,
+        hours: Any = None,
+        since: Any = None,
+        limit: Any = DEFAULT_HOT_LIMIT,
+        min_count: Any = DEFAULT_HOT_MIN_COUNT,
+        min_sources: Any = DEFAULT_HOT_MIN_SOURCES,
+    ) -> Dict[str, Any]:
+        """Rank repeated topics in the time window (stdlib heuristics only)."""
+        limit_value = _int_in_range(limit, "limit", 1, MAX_HOT_LIMIT)
+        min_count_value = _int_in_range(min_count, "min_count", 1, MAX_HOT_MIN_COUNT)
+        min_sources_value = _int_in_range(
+            min_sources, "min_sources", 1, MAX_HOT_MIN_SOURCES
+        )
+        window = self._report_window(hours, since, DEFAULT_HOT_HOURS)
+        rows = self._window_rows(window["cutoff"])
+        groups = _group_rows_by_title(rows)
+        now_dt = window["now_dt"]
+
+        stats: Dict[str, Dict[str, Any]] = {}
+        for group in groups:
+            effective_dt = _parse_stored_dt(group["effective_at"])
+            age_hours = max(0.0, (now_dt - effective_dt).total_seconds() / 3600.0)
+            freshness = 1.0 / (1.0 + age_hours / 24.0)
+            for term, surface in hot_title_terms(group["title"]).items():
+                st = stats.get(term)
+                if st is None:
+                    st = stats[term] = {
+                        "count": 0,
+                        "freshness_sum": 0.0,
+                        "sources": {},
+                        "items": [],
+                        "forms": {},
+                    }
+                st["count"] += 1
+                st["freshness_sum"] += freshness
+                for source in group["sources"]:
+                    st["sources"][source] = st["sources"].get(source, 0) + 1
+                st["items"].append(group)
+                st["forms"][surface] = st["forms"].get(surface, 0) + 1
+
+        candidates: List[Dict[str, Any]] = []
+        for term, st in stats.items():
+            count = st["count"]
+            source_count = len(st["sources"])
+            if count < min_count_value or source_count < min_sources_value:
+                continue
+            freshness = st["freshness_sum"] / count
+            score = count * (1.0 + 0.5 * (source_count - 1)) * (0.7 + 0.6 * freshness)
+            candidates.append(
+                {
+                    "canonical": term,
+                    "count": count,
+                    "source_count": source_count,
+                    "freshness": freshness,
+                    "score": score,
+                    "sources": st["sources"],
+                    "items": st["items"],
+                    "forms": st["forms"],
+                }
+            )
+        candidates.sort(
+            key=lambda c: (
+                -c["score"],
+                -c["count"],
+                -c["source_count"],
+                -len(c["canonical"]),
+                -c["freshness"],
+                c["canonical"],
+            )
+        )
+
+        selected: List[Dict[str, Any]] = []
+        for cand in candidates:
+            if any(
+                _hot_terms_overlap(cand["canonical"], other["canonical"])
+                for other in selected
+            ):
+                continue
+            selected.append(cand)
+            if len(selected) >= limit_value:
+                break
+
+        topics: List[Dict[str, Any]] = []
+        for rank, cand in enumerate(selected, start=1):
+            items_sorted = sorted(
+                cand["items"], key=lambda g: (g["effective_at"], g["id"]), reverse=True
+            )
+            display = max(
+                cand["forms"].items(),
+                key=lambda kv: (
+                    kv[1],
+                    sum(1 for char in kv[0] if char.isupper()),
+                    -len(kv[0]),
+                    kv[0],
+                ),
+            )[0]
+            topics.append(
+                {
+                    "rank": rank,
+                    "topic": display,
+                    "count": cand["count"],
+                    "source_count": cand["source_count"],
+                    "sources": [
+                        {"source": source, "count": n}
+                        for source, n in sorted(
+                            cand["sources"].items(), key=lambda kv: (-kv[1], kv[0])
+                        )
+                    ],
+                    "freshness": round(cand["freshness"], 4),
+                    "score": round(cand["score"], 4),
+                    "latest_at": items_sorted[0]["effective_at"] if items_sorted else None,
+                    "representative_items": _pick_representatives(
+                        items_sorted, HOT_REP_LIMIT
+                    ),
+                }
+            )
+        return {
+            **self._window_payload(window),
+            "limit": limit_value,
+            "min_count": min_count_value,
+            "min_sources": min_sources_value,
+            "raw_items_in_window": len(rows),
+            "items_in_window": len(groups),
+            "topics": topics,
+            "count": len(topics),
+        }
+
+    @staticmethod
+    def _topic_dict(row: sqlite3.Row) -> Dict[str, Any]:
+        return {
+            "id": row["id"],
+            "keyword": row["keyword"],
+            "created_at": row["created_at"],
+        }
+
+    def add_topic(self, keyword: Any) -> Dict[str, Any]:
+        display = clean_topic_keyword(keyword)
+        norm = normalize_topic_key(display)
+        now = self._now()
+        row = self.conn.execute(
+            "SELECT * FROM topics WHERE keyword_norm = ?", (norm,)
+        ).fetchone()
+        if row is None:
+            with self.conn:
+                cursor = self.conn.execute(
+                    "INSERT INTO topics (keyword, keyword_norm, created_at) VALUES (?, ?, ?)",
+                    (display, norm, now),
+                )
+            row = self.conn.execute(
+                "SELECT * FROM topics WHERE id = ?", (cursor.lastrowid,)
+            ).fetchone()
+            return {"created": True, "updated": False, "topic": self._topic_dict(row)}
+        updated = False
+        if row["keyword"] != display:
+            with self.conn:
+                self.conn.execute(
+                    "UPDATE topics SET keyword = ? WHERE id = ?", (display, row["id"])
+                )
+            row = self.conn.execute(
+                "SELECT * FROM topics WHERE id = ?", (row["id"],)
+            ).fetchone()
+            updated = True
+        return {"created": False, "updated": updated, "topic": self._topic_dict(row)}
+
+    def remove_topic(self, keyword: Any) -> Dict[str, Any]:
+        display = clean_topic_keyword(keyword)
+        norm = normalize_topic_key(display)
+        row = self.conn.execute(
+            "SELECT * FROM topics WHERE keyword_norm = ?", (norm,)
+        ).fetchone()
+        if row is None:
+            return {"removed": False, "topic": display}
+        with self.conn:
+            self.conn.execute("DELETE FROM topics WHERE id = ?", (row["id"],))
+        return {"removed": True, "topic": row["keyword"]}
+
+    def list_topics(self) -> Dict[str, Any]:
+        rows = self.conn.execute("SELECT * FROM topics ORDER BY id").fetchall()
+        return {"topics": [self._topic_dict(row) for row in rows], "count": len(rows)}
+
+    def track_topic(
+        self, topic: Any = None, hours: Any = None, since: Any = None
+    ) -> Dict[str, Any]:
+        """Report matches for one topic (watched or not) or all watched topics."""
+        window = self._report_window(hours, since, DEFAULT_TOPIC_HOURS)
+        targets: List[Tuple[str, Optional[sqlite3.Row]]] = []
+        if topic is None:
+            rows = self.conn.execute("SELECT * FROM topics ORDER BY id").fetchall()
+            targets = [(row["keyword"], row) for row in rows]
+        else:
+            display = clean_topic_keyword(topic)
+            norm = normalize_topic_key(display)
+            row = self.conn.execute(
+                "SELECT * FROM topics WHERE keyword_norm = ?", (norm,)
+            ).fetchone()
+            targets.append((row["keyword"], row) if row is not None else (display, None))
+
+        prepared: List[Tuple[sqlite3.Row, set]] = []
+        for row in self._window_rows(window["cutoff"]):
+            tokens = (
+                doc_token_set(row["title"])
+                | doc_token_set(row["summary"])
+                | doc_token_set(row["source"])
+                | doc_token_set(row["category"])
+            )
+            prepared.append((row, tokens))
+
+        reports: List[Dict[str, Any]] = []
+        for keyword, watched_row in targets:
+            matched = [row for row, tokens in prepared if topic_matches(tokens, keyword)]
+            matched.sort(key=lambda r: (r["effective_at"], r["id"]))
+            reports.append(self._topic_report(keyword, watched_row, matched))
+        return {
+            **self._window_payload(window),
+            "topics": reports,
+            "count": len(reports),
+        }
+
+    @staticmethod
+    def _topic_report(
+        keyword: str,
+        watched_row: Optional[sqlite3.Row],
+        matched: Sequence[sqlite3.Row],
+    ) -> Dict[str, Any]:
+        source_counts: Dict[str, int] = {}
+        by_day_raw: Dict[str, Dict[str, Any]] = {}
+        for row in matched:
+            day = row["effective_at"][:10]
+            bucket = by_day_raw.get(day)
+            if bucket is None:
+                bucket = by_day_raw[day] = {"count": 0, "sources": {}}
+            bucket["count"] += 1
+            for source in _row_sources(row):
+                source_counts[source] = source_counts.get(source, 0) + 1
+                bucket["sources"][source] = bucket["sources"].get(source, 0) + 1
+        by_day = []
+        for day in sorted(by_day_raw):
+            bucket = by_day_raw[day]
+            by_day.append(
+                {
+                    "date": day,
+                    "count": bucket["count"],
+                    "source_count": len(bucket["sources"]),
+                    "sources": [
+                        {"source": source, "count": n}
+                        for source, n in sorted(
+                            bucket["sources"].items(), key=lambda kv: (-kv[1], kv[0])
+                        )
+                    ],
+                }
+            )
+
+        newest = sorted(
+            matched, key=lambda r: (r["effective_at"], r["id"]), reverse=True
+        )
+        reps: List[Dict[str, Any]] = []
+        chosen_ids: set = set()
+        if newest:
+            reps.append(_row_item_ref(newest[0]))
+            chosen_ids.add(newest[0]["id"])
+            first_source = _row_sources(newest[0])[0]
+            if TOPIC_REP_LIMIT > 1:
+                for row in newest[1:]:
+                    if _row_sources(row)[0] != first_source:
+                        reps.append(_row_item_ref(row))
+                        chosen_ids.add(row["id"])
+                        break
+            for row in newest[1:]:
+                if len(reps) >= TOPIC_REP_LIMIT:
+                    break
+                if row["id"] in chosen_ids:
+                    continue
+                reps.append(_row_item_ref(row))
+                chosen_ids.add(row["id"])
+        timeline = [
+            {
+                "date": row["effective_at"][:10],
+                "effective_at": row["effective_at"],
+                "title": row["title"],
+                "source": _row_sources(row)[0],
+                "sources": _row_sources(row),
+                "link": row["link"],
+            }
+            for row in matched[-TOPIC_TIMELINE_LIMIT:]
+        ]
+        return {
+            "keyword": keyword,
+            "watched": watched_row is not None,
+            "created_at": watched_row["created_at"] if watched_row is not None else None,
+            "count": len(matched),
+            "source_count": len(source_counts),
+            "sources": [
+                {"source": source, "count": n}
+                for source, n in sorted(
+                    source_counts.items(), key=lambda kv: (-kv[1], kv[0])
+                )
+            ],
+            "first_seen_at": matched[0]["effective_at"] if matched else None,
+            "last_seen_at": matched[-1]["effective_at"] if matched else None,
+            "representative_items": reps[:TOPIC_REP_LIMIT],
+            "by_day": by_day,
+            "timeline_total": len(matched),
+            "timeline": timeline,
+        }
+
 
 # ---------------------------------------------------------------------------
 # MCP tool definitions and dispatch
@@ -1690,6 +2345,83 @@ TOOLS: List[Dict[str, Any]] = [
         "item/refresh time and feeds whose last fetch failed.",
         {},
     ),
+    _tool(
+        "hot_topics",
+        "Hot topics",
+        "Rank repeated hot topics/keywords from stored item titles in a time "
+        "window (default last 24h; pass hours OR since, not both). Heuristic, "
+        "stdlib-only: English words/adjacent word pairs and 2-4 character "
+        "Chinese n-grams with stop-word and particle filtering; duplicate "
+        "titles are grouped, merged sources are counted, and results are ranked "
+        "by mentions, source diversity and freshness. Returns rank, topic, "
+        "count, source_count, source distribution, freshness, score and 1-2 "
+        "representative items (title/source/time/link).",
+        {
+            "hours": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": MAX_BRIEF_HOURS,
+                "description": "Look-back window in hours (default 24). Do not combine with since.",
+            },
+            "since": {
+                "type": "string",
+                "description": "Relative duration (e.g. 24h, 7d, 2w) or ISO-8601 timestamp; alternative to hours.",
+            },
+            "limit": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": MAX_HOT_LIMIT,
+                "default": DEFAULT_HOT_LIMIT,
+                "description": "Maximum topics to return (default 10).",
+            },
+            "min_count": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": MAX_HOT_MIN_COUNT,
+                "default": DEFAULT_HOT_MIN_COUNT,
+                "description": "Minimum distinct titles mentioning a topic (default 2).",
+            },
+            "min_sources": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": MAX_HOT_MIN_SOURCES,
+                "default": DEFAULT_HOT_MIN_SOURCES,
+                "description": "Minimum distinct sources for a topic (default 2).",
+            },
+        },
+    ),
+    _tool(
+        "track_topic",
+        "Track topics",
+        "Manage the watched-topic list or report matches. action='add' or "
+        "'remove' needs topic (English/Chinese keyword); action='list' returns "
+        "watched topics; action='report' analyses topic (watched or not) or, if "
+        "topic is omitted, every watched topic. Reports include match count, "
+        "source distribution, representative items, by-day counts and a "
+        "timeline for the window (default 24h; hours or since, not both).",
+        {
+            "action": {
+                "type": "string",
+                "enum": ["add", "remove", "list", "report"],
+                "description": "add / remove / list / report.",
+            },
+            "topic": {
+                "type": "string",
+                "description": "Topic keyword; required for add/remove, optional for report (omit = all watched topics).",
+            },
+            "hours": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": MAX_BRIEF_HOURS,
+                "description": "Report look-back window in hours (default 24). Do not combine with since.",
+            },
+            "since": {
+                "type": "string",
+                "description": "Relative duration (24h / 7d / 2w) or ISO-8601 timestamp; alternative to hours.",
+            },
+        },
+        required=("action",),
+    ),
 ]
 
 TOOL_NAMES = {tool["name"] for tool in TOOLS}
@@ -1738,6 +2470,42 @@ def execute_tool(app: SignalBrief, name: Any, arguments: Any) -> str:
         )
     if name == "stats":
         return _dumps(app.stats())
+    if name == "hot_topics":
+        return _dumps(
+            app.hot_topics(
+                hours=args.get("hours"),
+                since=args.get("since"),
+                limit=args.get("limit", DEFAULT_HOT_LIMIT),
+                min_count=args.get("min_count", DEFAULT_HOT_MIN_COUNT),
+                min_sources=args.get("min_sources", DEFAULT_HOT_MIN_SOURCES),
+            )
+        )
+    if name == "track_topic":
+        action = args.get("action")
+        if not isinstance(action, str) or not action.strip():
+            raise SignalBriefError("missing required argument: action")
+        action = action.strip().lower()
+        if action == "add":
+            if args.get("topic") is None:
+                raise SignalBriefError("missing required argument: topic")
+            return _dumps(app.add_topic(args.get("topic")))
+        if action == "remove":
+            if args.get("topic") is None:
+                raise SignalBriefError("missing required argument: topic")
+            return _dumps(app.remove_topic(args.get("topic")))
+        if action == "list":
+            return _dumps(app.list_topics())
+        if action == "report":
+            return _dumps(
+                app.track_topic(
+                    topic=args.get("topic"),
+                    hours=args.get("hours"),
+                    since=args.get("since"),
+                )
+            )
+        raise SignalBriefError(
+            f"unknown action: {action!r} (expected add, remove, list or report)"
+        )
     raise SignalBriefError(f"unknown tool: {name}")  # pragma: no cover
 
 
@@ -1838,8 +2606,11 @@ class McpServer:
                 "instructions": (
                     "Personal RSS/Atom briefing store. Call refresh to fetch feeds, "
                     "list_items/search_items to inspect the deduplicated store, and "
-                    "build_brief for a Markdown morning brief. Briefs contain feed "
-                    "summaries only; write any AI summary yourself."
+                    "build_brief for a Markdown morning brief. Use hot_topics for a "
+                    "ranked daily hot-topic list and track_topic to manage watched "
+                    "topics (add/remove/list) or report their matches by window/day. "
+                    "Briefs contain feed summaries only; write any AI summary "
+                    "yourself."
                 ),
             }
         if method == "ping":
@@ -1978,6 +2749,35 @@ def build_parser() -> argparse.ArgumentParser:
     p_stats = subparsers.add_parser("stats", help="Print feed/item statistics (JSON)")
     add_common(p_stats)
 
+    p_hot = subparsers.add_parser(
+        "hot-topics", help="Rank repeated multi-source topics in a time window (JSON)"
+    )
+    add_common(p_hot)
+    p_hot.add_argument("--hours", type=int, default=None, help="Look-back window in hours (default 24)")
+    p_hot.add_argument("--since", default=None, help="24h / 7d / 2w or ISO-8601 timestamp (instead of --hours)")
+    p_hot.add_argument("--limit", type=int, default=DEFAULT_HOT_LIMIT, help="Maximum topics (default 10)")
+    p_hot.add_argument("--min-count", type=int, default=DEFAULT_HOT_MIN_COUNT, help="Minimum distinct titles (default 2)")
+    p_hot.add_argument("--min-sources", type=int, default=DEFAULT_HOT_MIN_SOURCES, help="Minimum distinct sources (default 2)")
+
+    p_add_topic = subparsers.add_parser("add-topic", help="Add a watched topic keyword (JSON)")
+    add_common(p_add_topic)
+    p_add_topic.add_argument("keyword", help="Topic keyword (English and/or Chinese)")
+
+    p_remove_topic = subparsers.add_parser("remove-topic", help="Remove a watched topic keyword (JSON)")
+    add_common(p_remove_topic)
+    p_remove_topic.add_argument("keyword", help="Topic keyword to remove")
+
+    p_list_topics = subparsers.add_parser("list-topics", help="List watched topic keywords (JSON)")
+    add_common(p_list_topics)
+
+    p_track = subparsers.add_parser(
+        "track-topic", help="Report matches for a topic or all watched topics (JSON)"
+    )
+    add_common(p_track)
+    p_track.add_argument("topic", nargs="?", default=None, help="Topic keyword (omit to report all watched topics)")
+    p_track.add_argument("--hours", type=int, default=None, help="Look-back window in hours (default 24)")
+    p_track.add_argument("--since", default=None, help="24h / 7d / 2w or ISO-8601 timestamp (instead of --hours)")
+
     return parser
 
 
@@ -2013,6 +2813,24 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             )
         elif args.command == "stats":
             _emit_json(app.stats())
+        elif args.command == "hot-topics":
+            _emit_json(
+                app.hot_topics(
+                    hours=args.hours,
+                    since=args.since,
+                    limit=args.limit,
+                    min_count=args.min_count,
+                    min_sources=args.min_sources,
+                )
+            )
+        elif args.command == "add-topic":
+            _emit_json(app.add_topic(args.keyword))
+        elif args.command == "remove-topic":
+            _emit_json(app.remove_topic(args.keyword))
+        elif args.command == "list-topics":
+            _emit_json(app.list_topics())
+        elif args.command == "track-topic":
+            _emit_json(app.track_topic(topic=args.topic, hours=args.hours, since=args.since))
         else:  # pragma: no cover - argparse enforces a valid command
             parser.error(f"unknown command: {args.command}")
             return 2
