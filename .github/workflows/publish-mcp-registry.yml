@@ -28,6 +28,10 @@ jobs:
             image: signal-brief-lite
           - dir: plancraft-lite
             image: plancraft-lite
+          - dir: caldav-lite
+            image: caldav-lite
+          - dir: garmin-lite
+            image: garmin-lite
 
     steps:
       - uses: actions/checkout@v4
