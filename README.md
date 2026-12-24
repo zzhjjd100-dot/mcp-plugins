@@ -12,8 +12,9 @@ A collection of small, dependency-free MCP plugins for personal assistant agents
 | [plancraft-lite](plancraft-lite/) · [mirror](https://github.com/zzhjjd100-dot/plancraft-lite) | Local task and scheduling MCP server: projects, tasks, dependency DAG, ready tasks, heuristic Markdown schedules, overdue/completion stats, CLI + MCP stdio. Python standard library only. | v0.1.0 |
 | [caldav-lite](caldav-lite/) · [mirror](https://github.com/zzhjjd100-dot/caldav-lite) | Read-only CalDAV / local ICS calendar and task MCP server: event and VTODO queries with simple RRULE expansion, per-source errors, CLI + MCP stdio. Python standard library only. | v0.1.0 |
 | [garmin-lite](garmin-lite/) · [mirror](https://github.com/zzhjjd100-dot/garmin-lite) | Read-only local Garmin health-data MCP server: CSV/JSON sleep, HRV, resting HR, steps, Body Battery and activity queries, summaries, CLI + MCP stdio. Python standard library only. | v0.1.0 |
+| [video-lite](video-lite/) · [mirror](https://github.com/zzhjjd100-dot/video-lite) | Local video-processing MCP server (Node.js single file): probe, trim, concat, fit (crop/pad), frames contact sheet, export/compress, audio extract/mute/replace via local ffmpeg/ffprobe (7 tools, MCP stdio + CLI). Zero npm dependencies. | v0.1.0 |
 
-All six plugins are published on the official MCP Registry:
+All seven plugins are published on the official MCP Registry:
 
 - `io.github.zzhjjd100-dot/agent-memory-lite` — OCI image `ghcr.io/zzhjjd100-dot/agent-memory-lite:0.1.0`
 - `io.github.zzhjjd100-dot/spanpaw-lite` — OCI image `ghcr.io/zzhjjd100-dot/spanpaw-lite:0.1.0`
@@ -21,6 +22,7 @@ All six plugins are published on the official MCP Registry:
 - `io.github.zzhjjd100-dot/plancraft-lite` — OCI image `ghcr.io/zzhjjd100-dot/plancraft-lite:0.1.0`
 - `io.github.zzhjjd100-dot/caldav-lite` — OCI image `ghcr.io/zzhjjd100-dot/caldav-lite:0.1.0`
 - `io.github.zzhjjd100-dot/garmin-lite` — OCI image `ghcr.io/zzhjjd100-dot/garmin-lite:0.1.0`
+- `io.github.zzhjjd100-dot/video-lite` — OCI image `ghcr.io/zzhjjd100-dot/video-lite:0.1.0`
 
 Single-plugin mirror repositories are synced from the subdirectories for directory listings (Glama, awesome-mcp-servers); the subdirectories here are the canonical source.
 
@@ -44,6 +46,10 @@ python3 -m unittest discover -s tests -v
 cd ../garmin-lite
 python3 garmin_lite.py --help
 python3 -m unittest discover -s tests -v
+
+cd ../video-lite
+node video_lite.js --help
+node tests/video_lite.test.js   # requires Node.js 24 and ffmpeg/ffprobe on PATH
 ```
 
 ## Structure
@@ -55,10 +61,11 @@ mcp-plugins/
 ├── signal-brief-lite/   # RSS/Atom news-brief MCP server
 ├── plancraft-lite/      # local task and scheduling MCP server
 ├── caldav-lite/         # read-only CalDAV / local ICS MCP server
-└── garmin-lite/         # read-only local Garmin health-data MCP server
+├── garmin-lite/         # read-only local Garmin health-data MCP server
+└── video-lite/          # local video-processing MCP server (Node.js)
 ```
 
-Each plugin directory has its own README (English + Chinese), tests, packaging metadata, and license.
+Each plugin directory has its own README, tests, packaging metadata, and license.
 
 ## Credits and inspiration
 
@@ -68,6 +75,7 @@ Each plugin directory has its own README (English + Chinese), tests, packaging m
 - [plancraft-lite](plancraft-lite/README.md) is inspired by [rallegretti/PlanCraft](https://github.com/rallegretti/PlanCraft) (project planning and scheduling + MCP).
 - [caldav-lite](caldav-lite/README.md) is inspired by [langmail/caldav-mcp](https://github.com/langmail/caldav-mcp) (CalDAV calendars/tasks + MCP).
 - [garmin-lite](garmin-lite/README.md) is inspired by [Mason-Levyy/garmin-personal-mcp](https://github.com/Mason-Levyy/garmin-personal-mcp) (Garmin sleep/HRV/resting-HR/activity data for AI).
+- [video-lite](video-lite/README.md) is inspired by [kajisho5/ffmpeg-skill](https://github.com/kajisho5/ffmpeg-skill) (probe-first, validate-before-run, never-overwrite ffmpeg workflow).
 
 All are independent implementations; no source code or README text was copied.
 
