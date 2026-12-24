@@ -1,0 +1,21 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.zzhjjd100-dot/caldav-lite",
+  "title": "CalDAV Lite",
+  "description": "Read-only CalDAV and local ICS calendar/task MCP server, zero dependencies.",
+  "version": "0.1.0",
+  "repository": {
+    "url": "https://github.com/zzhjjd100-dot/mcp-plugins",
+    "source": "github",
+    "subfolder": "caldav-lite"
+  },
+  "packages": [
+    {
+      "registryType": "oci",
+      "identifier": "ghcr.io/zzhjjd100-dot/caldav-lite:0.1.0",
+      "transport": {
+        "type": "stdio"
+      }
+    }
+  ]
+}

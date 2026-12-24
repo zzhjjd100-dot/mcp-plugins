@@ -1,0 +1,8 @@
+{
+  "calendars": [
+    {
+      "name": "本地示例",
+      "ics": "example.ics"
+    }
+  ]
+}
