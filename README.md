@@ -10,13 +10,17 @@ A collection of small, dependency-free MCP plugins for personal assistant agents
 | [spanpaw-lite](spanpaw-lite/) · [mirror](https://github.com/zzhjjd100-dot/spanpaw-lite) | Read-only local file MCP server: jailed directory listing, character-budgeted paged reading, literal search and outlines across text / docx / xlsx / pptx / zip, MCP stdio + CLI. Python standard library only. | v0.1.0 |
 | [signal-brief-lite](signal-brief-lite/) · [mirror](https://github.com/zzhjjd100-dot/signal-brief-lite) | Personal news-brief MCP server: RSS 2.0 / Atom fetching into SQLite, cross-source dedup, Markdown briefs, CLI + MCP stdio. Python standard library only. | v0.1.0 |
 | [plancraft-lite](plancraft-lite/) · [mirror](https://github.com/zzhjjd100-dot/plancraft-lite) | Local task and scheduling MCP server: projects, tasks, dependency DAG, ready tasks, heuristic Markdown schedules, overdue/completion stats, CLI + MCP stdio. Python standard library only. | v0.1.0 |
+| [caldav-lite](caldav-lite/) · [mirror](https://github.com/zzhjjd100-dot/caldav-lite) | Read-only CalDAV / local ICS calendar and task MCP server: event and VTODO queries with simple RRULE expansion, per-source errors, CLI + MCP stdio. Python standard library only. | v0.1.0 |
+| [garmin-lite](garmin-lite/) · [mirror](https://github.com/zzhjjd100-dot/garmin-lite) | Read-only local Garmin health-data MCP server: CSV/JSON sleep, HRV, resting HR, steps, Body Battery and activity queries, summaries, CLI + MCP stdio. Python standard library only. | v0.1.0 |
 
-All four plugins are published on the official MCP Registry:
+All six plugins are published on the official MCP Registry:
 
 - `io.github.zzhjjd100-dot/agent-memory-lite` — OCI image `ghcr.io/zzhjjd100-dot/agent-memory-lite:0.1.0`
 - `io.github.zzhjjd100-dot/spanpaw-lite` — OCI image `ghcr.io/zzhjjd100-dot/spanpaw-lite:0.1.0`
 - `io.github.zzhjjd100-dot/signal-brief-lite` — OCI image `ghcr.io/zzhjjd100-dot/signal-brief-lite:0.1.0`
 - `io.github.zzhjjd100-dot/plancraft-lite` — OCI image `ghcr.io/zzhjjd100-dot/plancraft-lite:0.1.0`
+- `io.github.zzhjjd100-dot/caldav-lite` — OCI image `ghcr.io/zzhjjd100-dot/caldav-lite:0.1.0`
+- `io.github.zzhjjd100-dot/garmin-lite` — OCI image `ghcr.io/zzhjjd100-dot/garmin-lite:0.1.0`
 
 Single-plugin mirror repositories are synced from the subdirectories for directory listings (Glama, awesome-mcp-servers); the subdirectories here are the canonical source.
 
@@ -29,24 +33,16 @@ Every plugin is self-contained. Start with the plugin's own README for details; 
 ```bash
 git clone https://github.com/zzhjjd100-dot/mcp-plugins.git
 
-# agent-memory-lite
 cd mcp-plugins/agent-memory-lite
 python3 agent_memory_lite.py --help
 python3 -m unittest discover -s tests -v
 
-# spanpaw-lite
-cd ../spanpaw-lite
-python3 spanpaw_lite.py --help
+cd ../caldav-lite
+python3 caldav_lite.py --help
 python3 -m unittest discover -s tests -v
 
-# signal-brief-lite
-cd ../signal-brief-lite
-python3 signal_brief_lite.py --help
-python3 -m unittest discover -s tests -v
-
-# plancraft-lite
-cd ../plancraft-lite
-python3 plancraft_lite.py --help
+cd ../garmin-lite
+python3 garmin_lite.py --help
 python3 -m unittest discover -s tests -v
 ```
 
@@ -57,17 +53,23 @@ mcp-plugins/
 ├── agent-memory-lite/   # minimal long-term memory MCP server
 ├── spanpaw-lite/        # read-only local file MCP server
 ├── signal-brief-lite/   # RSS/Atom news-brief MCP server
-└── plancraft-lite/      # local task and scheduling MCP server
+├── plancraft-lite/      # local task and scheduling MCP server
+├── caldav-lite/         # read-only CalDAV / local ICS MCP server
+└── garmin-lite/         # read-only local Garmin health-data MCP server
 ```
 
-Each plugin directory has its own README (English + Chinese), tests, demo where applicable, packaging metadata, and license.
+Each plugin directory has its own README (English + Chinese), tests, packaging metadata, and license.
 
 ## Credits and inspiration
 
-- [agent-memory-lite](agent-memory-lite/README.md) is inspired by [Astrivya/memnoth](https://github.com/Astrivya/memnoth) (temporal memory + MCP). It is an independent implementation; no source code was copied.
-- [spanpaw-lite](spanpaw-lite/README.md) is inspired by [yiguoyi1/SpanPaw](https://github.com/yiguoyi1/SpanPaw) (focused local-file tools for agents). It is an independent Python implementation; no Rust source code or README text was copied.
-- [signal-brief-lite](signal-brief-lite/README.md) is inspired by [ChengTang1205/signal-brief](https://github.com/ChengTang1205/signal-brief) (RSS aggregation + dedup + brief + MCP). It is an independent Python implementation; no source code or README text was copied.
-- [plancraft-lite](plancraft-lite/README.md) is inspired by [rallegretti/PlanCraft](https://github.com/rallegretti/PlanCraft) (project planning and scheduling + MCP). It is an independent Python implementation; no Rust source code or README text was copied.
+- [agent-memory-lite](agent-memory-lite/README.md) is inspired by [Astrivya/memnoth](https://github.com/Astrivya/memnoth) (temporal memory + MCP).
+- [spanpaw-lite](spanpaw-lite/README.md) is inspired by [yiguoyi1/SpanPaw](https://github.com/yiguoyi1/SpanPaw) (focused local-file tools for agents).
+- [signal-brief-lite](signal-brief-lite/README.md) is inspired by [ChengTang1205/signal-brief](https://github.com/ChengTang1205/signal-brief) (RSS aggregation + dedup + brief + MCP).
+- [plancraft-lite](plancraft-lite/README.md) is inspired by [rallegretti/PlanCraft](https://github.com/rallegretti/PlanCraft) (project planning and scheduling + MCP).
+- [caldav-lite](caldav-lite/README.md) is inspired by [langmail/caldav-mcp](https://github.com/langmail/caldav-mcp) (CalDAV calendars/tasks + MCP).
+- [garmin-lite](garmin-lite/README.md) is inspired by [Mason-Levyy/garmin-personal-mcp](https://github.com/Mason-Levyy/garmin-personal-mcp) (Garmin sleep/HRV/resting-HR/activity data for AI).
+
+All are independent implementations; no source code or README text was copied.
 
 ## License
 
