@@ -2,6 +2,8 @@
 
 [![CI](https://github.com/zzhjjd100-dot/mcp-plugins/actions/workflows/ci.yml/badge.svg)](https://github.com/zzhjjd100-dot/mcp-plugins/actions/workflows/ci.yml)
 
+[![signal-brief-lite on Glama](https://glama.ai/mcp/servers/zzhjjd100-dot/signal-brief-lite/badges/score.svg)](https://glama.ai/mcp/servers/zzhjjd100-dot/signal-brief-lite)
+
 一个给 AI agent 用的**个人信息早报 MCP 插件**（精简版）：本地抓取 RSS 2.0 / Atom 订阅源 → 去重入库 → 生成 Markdown 早报、**每日热点榜**和**话题追踪**报告。**只用 Python 3 标准库，零第三方依赖；不调用任何 LLM API、不抓全文正文、不提供 Web UI。**
 
 > 灵感来源：[ChengTang1205/signal-brief](https://github.com/ChengTang1205/signal-brief) 的"RSS 聚合 + 去重 + 简报 + MCP"思路。本项目是独立的 Python 实现，**未复制其源代码或 README 文字**。
