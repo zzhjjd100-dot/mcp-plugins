@@ -32,6 +32,8 @@ jobs:
             image: caldav-lite
           - dir: garmin-lite
             image: garmin-lite
+          - dir: video-lite
+            image: video-lite
 
     steps:
       - uses: actions/checkout@v4

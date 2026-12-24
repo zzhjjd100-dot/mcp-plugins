@@ -46,3 +46,15 @@ jobs:
       - name: Run garmin-lite tests
         working-directory: garmin-lite
         run: python -m unittest discover -s tests -v
+
+  test-video-lite:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Syntax check video-lite
+        run: node --check video-lite/video_lite.js
