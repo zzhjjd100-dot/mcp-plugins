@@ -8,7 +8,7 @@ A collection of small, dependency-free MCP plugins for personal assistant agents
 | --- | --- | --- |
 | [agent-memory-lite](agent-memory-lite/) · [mirror](https://github.com/zzhjjd100-dot/agent-memory-lite) | Minimal temporal long-term memory MCP server: local SQLite, expiry / supersession / soft delete, Chinese-friendly lexical recall, MCP stdio + CLI. Python standard library only. | v0.1.0 |
 | [spanpaw-lite](spanpaw-lite/) · [mirror](https://github.com/zzhjjd100-dot/spanpaw-lite) | Read-only local file MCP server: jailed directory listing, character-budgeted paged reading, literal search and outlines across text / docx / xlsx / pptx / zip, MCP stdio + CLI. Python standard library only. | v0.1.0 |
-| [signal-brief-lite](signal-brief-lite/) · [mirror](https://github.com/zzhjjd100-dot/signal-brief-lite) | Personal news-brief MCP server: RSS 2.0 / Atom fetching into SQLite, cross-source dedup, Markdown briefs, CLI + MCP stdio. Python standard library only. | v0.1.0 |
+| [signal-brief-lite](signal-brief-lite/) · [mirror](https://github.com/zzhjjd100-dot/signal-brief-lite) | Personal news-brief MCP server: RSS 2.0 / Atom fetching into SQLite, cross-source dedup, Markdown briefs, daily **hot-topics** ranking and **topic-watch** tracking (9 MCP tools, 13 CLI subcommands), CLI + MCP stdio. Python standard library only. | v0.2.0 |
 | [plancraft-lite](plancraft-lite/) · [mirror](https://github.com/zzhjjd100-dot/plancraft-lite) | Local task and scheduling MCP server: projects, tasks, dependency DAG, ready tasks, heuristic Markdown schedules, overdue/completion stats, CLI + MCP stdio. Python standard library only. | v0.1.0 |
 | [caldav-lite](caldav-lite/) · [mirror](https://github.com/zzhjjd100-dot/caldav-lite) | Read-only CalDAV / local ICS calendar and task MCP server: event and VTODO queries with simple RRULE expansion, per-source errors, CLI + MCP stdio. Python standard library only. | v0.1.0 |
 | [garmin-lite](garmin-lite/) · [mirror](https://github.com/zzhjjd100-dot/garmin-lite) | Read-only local Garmin health-data MCP server: CSV/JSON sleep, HRV, resting HR, steps, Body Battery and activity queries, summaries, CLI + MCP stdio. Python standard library only. | v0.1.0 |
@@ -17,7 +17,7 @@ All six plugins are published on the official MCP Registry:
 
 - `io.github.zzhjjd100-dot/agent-memory-lite` — OCI image `ghcr.io/zzhjjd100-dot/agent-memory-lite:0.1.0`
 - `io.github.zzhjjd100-dot/spanpaw-lite` — OCI image `ghcr.io/zzhjjd100-dot/spanpaw-lite:0.1.0`
-- `io.github.zzhjjd100-dot/signal-brief-lite` — OCI image `ghcr.io/zzhjjd100-dot/signal-brief-lite:0.1.0`
+- `io.github.zzhjjd100-dot/signal-brief-lite` — OCI image `ghcr.io/zzhjjd100-dot/signal-brief-lite:0.2.0`
 - `io.github.zzhjjd100-dot/plancraft-lite` — OCI image `ghcr.io/zzhjjd100-dot/plancraft-lite:0.1.0`
 - `io.github.zzhjjd100-dot/caldav-lite` — OCI image `ghcr.io/zzhjjd100-dot/caldav-lite:0.1.0`
 - `io.github.zzhjjd100-dot/garmin-lite` — OCI image `ghcr.io/zzhjjd100-dot/garmin-lite:0.1.0`
