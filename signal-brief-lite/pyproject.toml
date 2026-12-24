@@ -4,13 +4,13 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "signal-brief-lite"
-version = "0.1.0"
-description = "Personal news-brief MCP plugin for AI agents: RSS/Atom to SQLite to Markdown brief, stdlib only."
+version = "0.2.0"
+description = "Personal news-brief MCP plugin for AI agents: RSS/Atom to SQLite, Markdown briefs, hot topics and topic tracking, stdlib only."
 readme = "README.md"
 requires-python = ">=3.9"
 license = { text = "MIT" }
 authors = [{ name = "zzhjjd100-dot" }]
-keywords = ["mcp", "mcp-server", "ai-agents", "python", "local-first"]
+keywords = ["mcp", "mcp-server", "ai-agents", "python", "local-first", "rss", "hot-topics", "topic-tracking"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Environment :: Console",
