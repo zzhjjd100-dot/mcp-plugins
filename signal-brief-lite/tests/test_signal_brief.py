@@ -431,6 +431,23 @@ def feed(url: str, name=None, category=None) -> dict:
     return {"url": url, "name": name, "category": category}
 
 
+def store_item(app, title, source, when, summary="", link="", category="未分类"):
+    """Insert an item through the real ingest/dedup path with a fixed clock."""
+    with app.conn:
+        return app._store_entry(
+            {
+                "title": title,
+                "link": link,
+                "summary": summary,
+                "published_at": iso(when),
+            },
+            source,
+            category,
+            FIXED_NOW_ISO,
+            "https://example.invalid/feed",
+        )
+
+
 # ---------------------------------------------------------------------------
 # Blocking MCP stdio client
 # ---------------------------------------------------------------------------
@@ -1496,6 +1513,633 @@ class BriefAndSearchTests(InProcessServerCase):
 
 
 # ---------------------------------------------------------------------------
+# Hot topics / topic watch tests (fixed clock, no network)
+# ---------------------------------------------------------------------------
+
+
+class TopicAnalyticsCase(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.dir = self.tmp.name
+        self.feeds_file = os.path.join(self.dir, "feeds.json")
+        with open(self.feeds_file, "w", encoding="utf-8") as handle:
+            handle.write("[]")
+        self.db_path = os.path.join(self.dir, "analytics.sqlite3")
+        self.app = self.open_app(self.db_path)
+
+    def open_app(self, db_path):
+        app = sb.SignalBrief(db_path, self.feeds_file, now_fn=lambda: FIXED_NOW)
+        self.addCleanup(app.close)
+        return app
+
+    def add(self, title, source, hours_ago, summary="", link="", category="未分类", app=None):
+        target = app if app is not None else self.app
+        return store_item(
+            target,
+            title,
+            source,
+            FIXED_NOW - timedelta(hours=hours_ago),
+            summary=summary,
+            link=link,
+            category=category,
+        )
+
+    def add_chip_dataset(self):
+        rows = [
+            ("国产芯片突破", "科技日报", 10, "", "https://example.com/chip-1", "科技"),
+            ("国产芯片突破（快讯）", "创投观察", 9.5, "", "https://example.com/chip-2", "科技"),
+            ("芯片设备出口增长", "财经晨报", 8, "", "https://example.com/chip-3", "财经"),
+            ("芯片人才需求上升", "科技日报", 7, "", "https://example.com/chip-4", "科技"),
+            ("全球芯片销售回暖", "国际观察", 6, "", "https://example.com/chip-5", "国际"),
+            ("OpenAI launches GPT-5 model", "EN One", 10.5, "", "https://example.com/en-1", "World"),
+            ("OpenAI officially launches GPT-5 model", "EN Two", 10.4, "", "https://example.com/en-2", "World"),
+            ("OpenAI launches GPT-5 pricing", "EN Two", 9, "", "https://example.com/en-3", "World"),
+            ("OpenAI unveils GPT-5 API", "EN Three", 8.5, "", "https://example.com/en-4", "World"),
+            ("AI 公司发布新品手机", "科技日报", 5, "", "https://example.com/ai-1", "科技"),
+            ("AI 公司发布新模型", "财经晨报", 4, "", "https://example.com/ai-2", "财经"),
+            ("AI 公司发布新战略", "国际观察", 3, "", "https://example.com/ai-3", "国际"),
+            ("量子计算新进展", "科技日报", 10, "", "https://example.com/q-1", "科学"),
+            ("量子计算纠错方案", "Atom 示例", 9, "", "https://example.com/q-2", "科学"),
+        ]
+        for title, source, hours_ago, summary, link, category in rows:
+            self.add(title, source, hours_ago, summary=summary, link=link, category=category)
+
+
+class HotTopicsTests(TopicAnalyticsCase):
+    def test_hot_topics_chinese_english_multi_source_and_representatives(self):
+        self.add_chip_dataset()
+        res = self.app.hot_topics()
+        self.assertEqual(res["generated_at"], FIXED_NOW_ISO)
+        self.assertEqual(res["window"], {"hours": 24})
+        self.assertEqual(res["cutoff"], iso(FIXED_NOW - timedelta(hours=24)))
+        self.assertEqual(res["limit"], 10)
+        self.assertEqual(res["min_count"], 2)
+        self.assertEqual(res["min_sources"], 2)
+        self.assertEqual(res["raw_items_in_window"], 12)  # 14 adds, 2 merged into existing rows
+        self.assertEqual(res["items_in_window"], 12)  # 12 stored titles, all distinct
+        self.assertEqual(res["count"], 4)
+        self.assertEqual([t["rank"] for t in res["topics"]], [1, 2, 3, 4])
+
+        top = res["topics"][0]
+        self.assertEqual(top["topic"], "芯片")
+        self.assertEqual(top["count"], 4)
+        self.assertEqual(top["source_count"], 4)
+        self.assertEqual(top["sources"][0], {"source": "科技日报", "count": 2})
+        self.assertEqual(
+            {entry["source"] for entry in top["sources"]},
+            {"科技日报", "创投观察", "财经晨报", "国际观察"},
+        )
+        self.assertGreater(top["score"], 0)
+        self.assertGreater(top["freshness"], 0)
+        self.assertEqual(top["latest_at"], iso(FIXED_NOW - timedelta(hours=6)))
+
+        reps = top["representative_items"]
+        self.assertEqual(len(reps), 2)
+        self.assertEqual(
+            set(reps[0]),
+            {"title", "source", "sources", "published_at", "effective_at", "link"},
+        )
+        self.assertEqual(reps[0]["title"], "全球芯片销售回暖")
+        self.assertEqual(reps[0]["source"], "国际观察")
+        self.assertEqual(reps[0]["effective_at"], iso(FIXED_NOW - timedelta(hours=6)))
+        self.assertEqual(reps[0]["link"], "https://example.com/chip-5")
+        # Second representative prefers a different primary source.
+        self.assertEqual(reps[1]["source"], "科技日报")
+        self.assertNotEqual(reps[0]["source"], reps[1]["source"])
+
+        topics_cf = [t["topic"].casefold() for t in res["topics"]]
+        self.assertEqual(topics_cf, ["芯片", "openai", "gpt-5", "量子计算"])
+        self.assertEqual(res["topics"][1]["topic"], "OpenAI")
+        self.assertEqual(res["topics"][2]["topic"], "GPT-5")
+        for item in res["topics"][1:3]:
+            self.assertEqual(item["count"], 3)
+            self.assertEqual(item["source_count"], 3)
+        quantum = res["topics"][3]
+        self.assertEqual(quantum["count"], 2)
+        self.assertEqual(quantum["source_count"], 2)
+        for banned in ("ai", "公司", "发布", "launches", "model", "公司发布"):
+            self.assertNotIn(banned, topics_cf)
+        for item in res["topics"]:
+            self.assertGreater(len(item["topic"].replace(" ", "")), 1)
+            self.assertGreaterEqual(len(item["representative_items"]), 1)
+            self.assertLessEqual(len(item["representative_items"]), 2)
+
+        limited = self.app.hot_topics(limit=2)
+        self.assertEqual([t["topic"] for t in limited["topics"]], ["芯片", "OpenAI"])
+        self.assertEqual(limited["count"], 2)
+        strict_count = self.app.hot_topics(min_count=3)
+        self.assertEqual(
+            [t["topic"] for t in strict_count["topics"]], ["芯片", "OpenAI", "GPT-5"]
+        )
+        strict_sources = self.app.hot_topics(min_sources=3)
+        self.assertEqual(
+            [t["topic"] for t in strict_sources["topics"]], ["芯片", "OpenAI", "GPT-5"]
+        )
+
+    def test_hot_topics_window_since_freshness_and_validation(self):
+        self.add("量子计算新进展", "科技日报", 2, link="https://example.com/q1")
+        self.add("量子计算纠错方案", "Atom 示例", 3, link="https://example.com/q2")
+        self.add("火星探测器新发现", "科学源", 30, link="https://example.com/m1")
+        self.add("火星探测任务更新", "太空源", 29, link="https://example.com/m2")
+        self.add("开源工具发布", "单一源", 5, link="https://example.com/o1")
+        self.add("开源工具更新", "单一源", 4, link="https://example.com/o2")
+
+        recent = self.app.hot_topics()
+        self.assertEqual(recent["window"], {"hours": 24})
+        self.assertEqual([t["topic"] for t in recent["topics"]], ["量子计算"])
+
+        wider = self.app.hot_topics(hours=48)
+        self.assertEqual(wider["window"], {"hours": 48})
+        self.assertEqual(wider["cutoff"], iso(FIXED_NOW - timedelta(hours=48)))
+        self.assertEqual([t["topic"] for t in wider["topics"]], ["量子计算", "火星探测"])
+        quantum, mars = wider["topics"]
+        self.assertEqual(quantum["count"], 2)
+        self.assertEqual(mars["count"], 2)
+        self.assertEqual(quantum["source_count"], 2)
+        self.assertEqual(mars["source_count"], 2)
+        self.assertGreater(quantum["freshness"], mars["freshness"])
+        self.assertGreater(quantum["score"], mars["score"])
+
+        loose = self.app.hot_topics(min_sources=1)
+        loose_topics = [t["topic"] for t in loose["topics"]]
+        self.assertIn("开源工具", loose_topics)
+        self.assertIn("量子计算", loose_topics)
+        self.assertNotIn("火星探测", loose_topics)
+
+        last4 = self.app.hot_topics(since="4h")
+        self.assertEqual(last4["window"], {"since": iso(FIXED_NOW - timedelta(hours=4))})
+        self.assertEqual(last4["cutoff"], iso(FIXED_NOW - timedelta(hours=4)))
+        self.assertEqual([t["topic"] for t in last4["topics"]], ["量子计算"])
+        last4_loose = self.app.hot_topics(since="4h", min_count=1, min_sources=1)
+        self.assertIn("开源工具", [t["topic"] for t in last4_loose["topics"]])
+
+        last1 = self.app.hot_topics(since="1h")
+        self.assertEqual(last1["topics"], [])
+        self.assertEqual(last1["count"], 0)
+        self.assertEqual(last1["raw_items_in_window"], 0)
+
+        bad_kwargs = (
+            {"hours": 0},
+            {"hours": 8761},
+            {"hours": "abc"},
+            {"hours": True},
+            {"since": 123},
+            {"since": ""},
+            {"since": "   "},
+            {"since": "bad"},
+            {"hours": 24, "since": "24h"},
+            {"limit": 0},
+            {"limit": 51},
+            {"limit": "abc"},
+            {"limit": None},
+            {"min_count": 0},
+            {"min_count": 1001},
+            {"min_sources": 0},
+            {"min_sources": 501},
+        )
+        for kwargs in bad_kwargs:
+            with self.subTest(kwargs=kwargs):
+                with self.assertRaises(sb.SignalBriefError):
+                    self.app.hot_topics(**kwargs)
+
+    def test_hot_topics_title_grouping_merged_sources_and_stopwords(self):
+        # Same normalized title on two days within a 48h window: counted once,
+        # sources unioned.
+        self.add("OpenAI 发布 GPT-5 模型", "源甲", 10, link="https://example.com/dup-a")
+        self.add("OpenAI 发布 GPT-5 模型", "源乙", 26, link="https://example.com/dup-b")
+        self.assertEqual(self.app.list_items(limit=50)["total"], 2)
+        grouped = self.app.hot_topics(hours=48, min_count=1, min_sources=2)
+        self.assertEqual(grouped["raw_items_in_window"], 2)
+        self.assertEqual(grouped["items_in_window"], 1)
+        # "OpenAI" and "GPT-5" are adjacent Latin tokens, so the merged phrase
+        # is the selected topic; it still counts once with both sources.
+        phrase = [t for t in grouped["topics"] if t["topic"].casefold() == "openai gpt-5"]
+        self.assertEqual(len(phrase), 1)
+        self.assertEqual(phrase[0]["topic"], "OpenAI GPT-5")
+        self.assertEqual(phrase[0]["count"], 1)
+        self.assertEqual(phrase[0]["source_count"], 2)
+        self.assertEqual({s["source"] for s in phrase[0]["sources"]}, {"源甲", "源乙"})
+        self.assertEqual(
+            set(phrase[0]["representative_items"][0]["sources"]), {"源甲", "源乙"}
+        )
+        self.assertEqual(len(phrase[0]["representative_items"]), 1)
+
+        # Same-day cross-source duplicates merge to one item with 3 sources;
+        # each source is counted once (no double counting from duplicate rows).
+        self.add("量子计算新进展", "源甲", 5, link="https://example.com/q-a")
+        self.add("量子计算新进展", "源乙", 5, link="https://example.com/q-b")
+        self.add("量子计算新进展", "源丙", 5, link="https://example.com/q-c")
+        res = self.app.hot_topics(hours=24, min_count=1, min_sources=1)
+        quantum = [t for t in res["topics"] if t["topic"] == "量子计算"]
+        self.assertEqual(len(quantum), 1)
+        self.assertEqual(quantum[0]["count"], 1)
+        self.assertEqual(quantum[0]["source_count"], 3)
+        self.assertEqual(
+            {s["source"] for s in quantum[0]["sources"]}, {"源甲", "源乙", "源丙"}
+        )
+        self.assertEqual(sum(s["count"] for s in quantum[0]["sources"]), 3)
+
+        # Titles made only of generic stop words / single characters yield nothing.
+        stop_app = self.open_app(os.path.join(self.dir, "stopwords.sqlite3"))
+        self.add("AI 公司发布", "源甲", 3, app=stop_app)
+        self.add("AI 公司发布", "源乙", 3, app=stop_app)
+        self.add("AI 公司发布", "源丙", 3, app=stop_app)
+        self.add("AI 公司发布报告", "源丁", 2, app=stop_app)
+        stopped = stop_app.hot_topics(min_count=1, min_sources=1)
+        self.assertEqual(stopped["topics"], [])
+        self.assertEqual(stopped["count"], 0)
+        self.assertEqual(stopped["raw_items_in_window"], 2)  # 3 duplicates merged + 1
+        self.assertEqual(stopped["items_in_window"], 2)
+        for term in ("ai", "公司", "发布", "报告", "司发"):
+            self.assertNotIn(term, json.dumps(stopped, ensure_ascii=False).lower())
+
+    def test_hot_topics_empty_database_and_old_schema_upgrade(self):
+        empty_app = self.open_app(os.path.join(self.dir, "empty.sqlite3"))
+        res = empty_app.hot_topics()
+        self.assertEqual(res["topics"], [])
+        self.assertEqual(res["count"], 0)
+        self.assertEqual(res["raw_items_in_window"], 0)
+        self.assertEqual(res["items_in_window"], 0)
+        self.assertEqual(res["window"], {"hours": 24})
+        self.assertEqual(res["cutoff"], iso(FIXED_NOW - timedelta(hours=24)))
+        self.assertEqual(empty_app.hot_topics(min_count=1, min_sources=1)["count"], 0)
+
+        all_topics = empty_app.track_topic()
+        self.assertEqual(all_topics["topics"], [])
+        self.assertEqual(all_topics["count"], 0)
+        one = empty_app.track_topic("芯片")
+        self.assertEqual(one["count"], 1)
+        report = one["topics"][0]
+        self.assertEqual(report["keyword"], "芯片")
+        self.assertEqual(report["count"], 0)
+        self.assertEqual(report["source_count"], 0)
+        self.assertEqual(report["sources"], [])
+        self.assertEqual(report["representative_items"], [])
+        self.assertEqual(report["by_day"], [])
+        self.assertEqual(report["timeline"], [])
+        self.assertEqual(report["timeline_total"], 0)
+        self.assertIsNone(report["first_seen_at"])
+        self.assertIsNone(report["last_seen_at"])
+        self.assertFalse(report["watched"])
+        self.assertIsNone(report["created_at"])
+
+        # An existing 0.1.0-style DB has no topics table: reopening creates it
+        # via CREATE TABLE IF NOT EXISTS and everything keeps working.
+        old_db = os.path.join(self.dir, "old.sqlite3")
+        old_app = self.open_app(old_db)
+        self.add("芯片", "旧源", 2, app=old_app)
+        old_app.conn.execute("DROP TABLE topics")
+        old_app.conn.commit()
+        old_app.close()
+        reopened = self.open_app(old_db)
+        self.assertEqual(reopened.list_topics(), {"topics": [], "count": 0})
+        added = reopened.add_topic("芯片")
+        self.assertTrue(added["created"])
+        hot = reopened.hot_topics(min_count=1, min_sources=1)
+        self.assertEqual(hot["count"], 1)
+        self.assertEqual(hot["topics"][0]["topic"], "芯片")
+        tracked = reopened.track_topic("芯片")["topics"][0]
+        self.assertEqual(tracked["count"], 1)
+        self.assertTrue(tracked["watched"])
+
+
+class TopicTokenizerTests(unittest.TestCase):
+    """Small unit checks for the hot-topic title tokenizer."""
+
+    def test_tokenizer_english_and_chinese_rules(self):
+        en = sb.hot_title_terms("OpenAI releases GPT-5 model")
+        self.assertIn("openai", en)
+        self.assertEqual(en["openai"], "OpenAI")
+        self.assertIn("gpt-5", en)
+        self.assertEqual(en["gpt-5"], "GPT-5")
+        # "releases" is a stop word and breaks adjacency, so no openai+gpt-5 pair.
+        self.assertNotIn("openai gpt-5", en)
+        self.assertEqual(en["gpt-5 model"], "GPT-5 model")
+        self.assertIn("model", en)
+        self.assertNotIn("releases", en)  # news-verb stop word
+        self.assertNotIn("ai", sb.hot_title_terms("AI company news"))
+
+        cn = sb.hot_title_terms("苹果发布新品手机")
+        self.assertIn("苹果", cn)
+        self.assertIn("新品", cn)
+        self.assertIn("手机", cn)
+        self.assertIn("新品手机", cn)
+        self.assertNotIn("果发", cn)
+        self.assertNotIn("发布", cn)
+        self.assertNotIn("公司发布", sb.hot_title_terms("AI 公司发布"))
+        self.assertEqual(sb.hot_title_terms("AI 公司发布"), {})
+        for term in sb.hot_title_terms("国产芯片突破"):
+            self.assertGreaterEqual(len(term), 2)
+
+    def test_topic_matching_requires_all_terms(self):
+        tokens = sb.doc_token_set("量子计算新进展")
+        self.assertTrue(sb.topic_matches(tokens, "量子计算"))
+        self.assertTrue(sb.topic_matches(tokens, "量子"))
+        self.assertFalse(sb.topic_matches(tokens, "量子力学"))
+        other = sb.doc_token_set("量子力学与计算")
+        self.assertFalse(sb.topic_matches(other, "量子计算"))
+        self.assertFalse(sb.topic_matches(set(), "ai"))
+
+
+class TopicWatchTests(TopicAnalyticsCase):
+    def test_topic_crud_duplicates_validation_and_list(self):
+        added = self.app.add_topic(" 芯片 ")
+        self.assertTrue(added["created"])
+        self.assertFalse(added["updated"])
+        self.assertEqual(added["topic"]["keyword"], "芯片")
+        self.assertEqual(added["topic"]["created_at"], FIXED_NOW_ISO)
+        again = self.app.add_topic("芯片")
+        self.assertFalse(again["created"])
+        self.assertFalse(again["updated"])
+        self.assertEqual(again["topic"]["id"], added["topic"]["id"])
+
+        first = self.app.add_topic("OpenAI")
+        self.assertTrue(first["created"])
+        recased = self.app.add_topic("openai")
+        self.assertFalse(recased["created"])
+        self.assertTrue(recased["updated"])
+        self.assertEqual(recased["topic"]["id"], first["topic"]["id"])
+        self.assertEqual(recased["topic"]["keyword"], "openai")
+        spaced = self.app.add_topic("  GPT-5  ")
+        self.assertTrue(spaced["created"])
+        self.assertEqual(spaced["topic"]["keyword"], "GPT-5")
+
+        listed = self.app.list_topics()
+        self.assertEqual(listed["count"], 3)
+        self.assertEqual(
+            [t["keyword"] for t in listed["topics"]], ["芯片", "openai", "GPT-5"]
+        )
+        self.assertEqual(set(listed["topics"][0]), {"id", "keyword", "created_at"})
+        self.assertTrue(
+            all(t["created_at"] == FIXED_NOW_ISO for t in listed["topics"])
+        )
+
+        removed = self.app.remove_topic("芯片")
+        self.assertEqual(removed, {"removed": True, "topic": "芯片"})
+        removed_again = self.app.remove_topic("芯片")
+        self.assertEqual(removed_again, {"removed": False, "topic": "芯片"})
+        missing = self.app.remove_topic("量子计算")
+        self.assertEqual(missing, {"removed": False, "topic": "量子计算"})
+        self.assertEqual(self.app.list_topics()["count"], 2)
+
+        for bad in ("", "   ", "!!!", 123, None, "x" * 81, "芯" * 81):
+            with self.subTest(keyword=bad):
+                with self.assertRaises(sb.SignalBriefError):
+                    self.app.add_topic(bad)
+        for bad in ("", "!!!", 123):
+            with self.subTest(keyword=bad):
+                with self.assertRaises(sb.SignalBriefError):
+                    self.app.remove_topic(bad)
+
+    def test_track_topic_chinese_window_by_day_sources_and_timeline(self):
+        self.add(
+            "国产芯片突破", "科技日报", 10,
+            link="https://example.com/c1", category="科技",
+        )
+        self.add(
+            "芯片设备出口增长", "财经晨报", 8, link="https://example.com/c2"
+        )
+        self.add(
+            "半导体行业观察", "国际观察", 4, summary="芯片供应持续紧张",
+            link="https://example.com/c3",
+        )
+        self.add(
+            "芯片人才需求上升", "科技日报", 20, link="https://example.com/c4"
+        )
+        self.add("芯片旧闻", "科技日报", 30, link="https://example.com/c5")
+        self.add(
+            "OpenAI 发布 GPT-5 模型", "Atom 示例", 2,
+            link="https://example.com/c6",
+        )
+
+        initial = self.app.track_topic("芯片")
+        self.assertEqual(initial["generated_at"], FIXED_NOW_ISO)
+        self.assertEqual(initial["window"], {"hours": 24})
+        self.assertEqual(initial["cutoff"], iso(FIXED_NOW - timedelta(hours=24)))
+        self.assertEqual(initial["count"], 1)
+        report = initial["topics"][0]
+        self.assertEqual(report["keyword"], "芯片")
+        self.assertFalse(report["watched"])
+        self.assertIsNone(report["created_at"])
+        self.assertEqual(report["count"], 4)
+        self.assertEqual(report["source_count"], 3)
+        self.assertEqual(
+            report["sources"],
+            [
+                {"source": "科技日报", "count": 2},
+                {"source": "国际观察", "count": 1},
+                {"source": "财经晨报", "count": 1},
+            ],
+        )
+        self.assertEqual(report["first_seen_at"], iso(FIXED_NOW - timedelta(hours=20)))
+        self.assertEqual(report["last_seen_at"], iso(FIXED_NOW - timedelta(hours=4)))
+        reps = report["representative_items"]
+        self.assertEqual(
+            [r["title"] for r in reps],
+            ["半导体行业观察", "芯片设备出口增长", "国产芯片突破"],
+        )
+        self.assertEqual(
+            [r["source"] for r in reps], ["国际观察", "财经晨报", "科技日报"]
+        )
+        self.assertEqual(
+            report["by_day"],
+            [
+                {
+                    "date": "2026-12-23",
+                    "count": 1,
+                    "source_count": 1,
+                    "sources": [{"source": "科技日报", "count": 1}],
+                },
+                {
+                    "date": "2026-12-24",
+                    "count": 3,
+                    "source_count": 3,
+                    "sources": [
+                        {"source": "国际观察", "count": 1},
+                        {"source": "科技日报", "count": 1},
+                        {"source": "财经晨报", "count": 1},
+                    ],
+                },
+            ],
+        )
+        timeline = report["timeline"]
+        self.assertEqual(report["timeline_total"], 4)
+        self.assertEqual(
+            [e["title"] for e in timeline],
+            [
+                "芯片人才需求上升",
+                "国产芯片突破",
+                "芯片设备出口增长",
+                "半导体行业观察",
+            ],
+        )
+        self.assertEqual(
+            [e["date"] for e in timeline],
+            ["2026-12-23", "2026-12-24", "2026-12-24", "2026-12-24"],
+        )
+        self.assertEqual(
+            set(timeline[0]),
+            {"date", "effective_at", "title", "source", "sources", "link"},
+        )
+        self.assertEqual(timeline[-1]["link"], "https://example.com/c3")
+
+        wider = self.app.track_topic("芯片", hours=48)["topics"][0]
+        self.assertEqual(wider["count"], 5)
+        self.assertEqual([d["date"] for d in wider["by_day"]], ["2026-12-23", "2026-12-24"])
+        self.assertEqual([d["count"] for d in wider["by_day"]], [2, 3])
+        self.assertEqual(wider["first_seen_at"], iso(FIXED_NOW - timedelta(hours=30)))
+
+        six = self.app.track_topic("芯片", since="6h")["topics"][0]
+        self.assertEqual(six["count"], 1)
+        self.assertEqual(
+            [r["title"] for r in six["representative_items"]], ["半导体行业观察"]
+        )
+        self.assertEqual(six["by_day"][0]["date"], "2026-12-24")
+        self.assertEqual(six["timeline_total"], 1)
+
+        hour = self.app.track_topic("芯片", since="1h")["topics"][0]
+        self.assertEqual(hour["count"], 0)
+        self.assertEqual(hour["sources"], [])
+        self.assertEqual(hour["representative_items"], [])
+        self.assertEqual(hour["by_day"], [])
+        self.assertEqual(hour["timeline"], [])
+        self.assertIsNone(hour["first_seen_at"])
+        self.assertIsNone(hour["last_seen_at"])
+
+        added = self.app.add_topic("芯片")
+        self.assertTrue(added["created"])
+        watched = self.app.track_topic("芯片")["topics"][0]
+        self.assertTrue(watched["watched"])
+        self.assertEqual(watched["created_at"], FIXED_NOW_ISO)
+        all_report = self.app.track_topic()
+        self.assertEqual(all_report["count"], 1)
+        self.assertEqual(all_report["topics"][0]["keyword"], "芯片")
+        self.assertTrue(all_report["topics"][0]["watched"])
+
+        for kwargs in (
+            {"topic": ""},
+            {"topic": "  "},
+            {"topic": "!!!"},
+            {"topic": 123},
+            {"topic": "x" * 81},
+            {"hours": 0},
+            {"hours": 8761},
+            {"hours": "abc"},
+            {"since": "bad"},
+            {"since": ""},
+            {"hours": 24, "since": "24h"},
+        ):
+            with self.subTest(kwargs=kwargs):
+                with self.assertRaises(sb.SignalBriefError):
+                    self.app.track_topic(**kwargs)
+
+    def test_track_topic_english_phrase_watched_reports_and_removal(self):
+        self.add(
+            "OpenAI releases GPT-5 model", "源 A", 10,
+            summary="OpenAI GPT-5", link="https://example.com/e1",
+        )
+        self.add(
+            "OpenAI safety report", "源 B", 8,
+            summary="GPT-5 API pricing", link="https://example.com/e2",
+        )
+        self.add(
+            "GPT-5 pricing update", "源 B", 6,
+            summary="no company name", link="https://example.com/e3",
+        )
+        self.add(
+            "量子计算新进展", "源 C", 4, summary="quantum",
+            link="https://example.com/e4",
+        )
+        self.add(
+            "量子力学与计算", "源 C", 3,
+            summary="contains 量子 and 计算 separately",
+            link="https://example.com/e5",
+        )
+
+        openai = self.app.track_topic("openai")["topics"][0]
+        self.assertEqual(openai["keyword"], "openai")
+        self.assertFalse(openai["watched"])
+        self.assertEqual(openai["count"], 2)
+        self.assertEqual(openai["source_count"], 2)
+        self.assertEqual({s["source"] for s in openai["sources"]}, {"源 A", "源 B"})
+        self.assertEqual(
+            [r["title"] for r in openai["representative_items"]],
+            ["OpenAI safety report", "OpenAI releases GPT-5 model"],
+        )
+        self.assertEqual(openai["representative_items"][0]["source"], "源 B")
+        self.assertEqual(
+            [e["title"] for e in openai["timeline"]],
+            ["OpenAI releases GPT-5 model", "OpenAI safety report"],
+        )
+
+        gpt = self.app.track_topic("GPT-5")["topics"][0]
+        self.assertEqual(gpt["count"], 3)
+        self.assertEqual(gpt["source_count"], 2)
+        self.assertEqual({s["source"] for s in gpt["sources"]}, {"源 A", "源 B"})
+        self.assertEqual(
+            {r["title"] for r in gpt["representative_items"]},
+            {"GPT-5 pricing update", "OpenAI safety report", "OpenAI releases GPT-5 model"},
+        )
+        self.assertEqual(
+            [r["source"] for r in gpt["representative_items"]], ["源 B", "源 A", "源 B"]
+        )
+
+        phrase = self.app.track_topic("量子计算")["topics"][0]
+        self.assertEqual(phrase["count"], 1)
+        self.assertEqual(
+            phrase["representative_items"][0]["title"], "量子计算新进展"
+        )
+
+        missing = self.app.track_topic("不存在的主题")["topics"][0]
+        self.assertEqual(missing["count"], 0)
+        self.assertEqual(missing["sources"], [])
+        self.assertEqual(missing["by_day"], [])
+        self.assertEqual(missing["timeline"], [])
+        self.assertEqual(missing["representative_items"], [])
+
+        self.assertTrue(self.app.add_topic("openai")["created"])
+        self.assertTrue(self.app.add_topic("GPT-5")["created"])
+        self.assertTrue(self.app.add_topic("量子计算")["created"])
+        listed = self.app.list_topics()
+        self.assertEqual(
+            [t["keyword"] for t in listed["topics"]], ["openai", "GPT-5", "量子计算"]
+        )
+        all_report = self.app.track_topic()
+        self.assertEqual(all_report["count"], 3)
+        self.assertEqual(
+            [t["keyword"] for t in all_report["topics"]], ["openai", "GPT-5", "量子计算"]
+        )
+        self.assertEqual([t["count"] for t in all_report["topics"]], [2, 3, 1])
+        self.assertTrue(all(t["watched"] for t in all_report["topics"]))
+        self.assertTrue(
+            all(t["created_at"] == FIXED_NOW_ISO for t in all_report["topics"])
+        )
+
+        removed = self.app.remove_topic("gpt-5")
+        self.assertEqual(removed, {"removed": True, "topic": "GPT-5"})
+        after_remove = self.app.track_topic()
+        self.assertEqual(
+            [t["keyword"] for t in after_remove["topics"]], ["openai", "量子计算"]
+        )
+        unwatched = self.app.track_topic("GPT-5")["topics"][0]
+        self.assertFalse(unwatched["watched"])
+        self.assertEqual(unwatched["count"], 3)
+        self.assertTrue(self.app.remove_topic("openai")["removed"])
+        self.assertTrue(self.app.remove_topic("量子计算")["removed"])
+        self.assertEqual(
+            self.app.track_topic(),
+            {
+                "generated_at": FIXED_NOW_ISO,
+                "window": {"hours": 24},
+                "cutoff": iso(FIXED_NOW - timedelta(hours=24)),
+                "topics": [],
+                "count": 0,
+            },
+        )
+
+
+# ---------------------------------------------------------------------------
 # MCP stdio tests (real subprocess, local server with real "now")
 # ---------------------------------------------------------------------------
 
@@ -1543,8 +2187,12 @@ class McpStdioTests(unittest.TestCase):
             init_result = init["result"]
             self.assertEqual(init_result["protocolVersion"], "2025-03-26")
             self.assertEqual(init_result["serverInfo"]["name"], "signal-brief-lite")
+            self.assertEqual(init_result["serverInfo"]["version"], sb.__version__)
+            self.assertEqual(sb.__version__, "0.2.0")
             self.assertIn("tools", init_result["capabilities"])
             self.assertIn("instructions", init_result)
+            self.assertIn("hot_topics", init_result["instructions"])
+            self.assertIn("track_topic", init_result["instructions"])
 
             # notifications/initialized gets no reply; next reply is id 2.
             client.notify("notifications/initialized")
@@ -1554,7 +2202,8 @@ class McpStdioTests(unittest.TestCase):
                 set(tools),
                 {
                     "add_feed", "list_feeds", "refresh", "list_items",
-                    "search_items", "build_brief", "stats",
+                    "search_items", "build_brief", "stats", "hot_topics",
+                    "track_topic",
                 },
             )
             for tool in tools.values():
@@ -1562,6 +2211,11 @@ class McpStdioTests(unittest.TestCase):
                 self.assertTrue(tool["description"])
             self.assertEqual(tools["add_feed"]["inputSchema"]["required"], ["url"])
             self.assertEqual(tools["search_items"]["inputSchema"]["required"], ["query"])
+            self.assertEqual(tools["track_topic"]["inputSchema"]["required"], ["action"])
+            self.assertEqual(
+                tools["track_topic"]["inputSchema"]["properties"]["action"]["enum"],
+                ["add", "remove", "list", "report"],
+            )
             self.assertEqual(
                 set(tools["list_items"]["inputSchema"]["properties"]),
                 {"since", "category", "limit"},
@@ -1569,6 +2223,14 @@ class McpStdioTests(unittest.TestCase):
             self.assertEqual(
                 set(tools["build_brief"]["inputSchema"]["properties"]),
                 {"hours", "limit", "category"},
+            )
+            self.assertEqual(
+                set(tools["hot_topics"]["inputSchema"]["properties"]),
+                {"hours", "since", "limit", "min_count", "min_sources"},
+            )
+            self.assertEqual(
+                set(tools["track_topic"]["inputSchema"]["properties"]),
+                {"action", "topic", "hours", "since"},
             )
             self.assertEqual(tools["refresh"]["inputSchema"]["properties"], {})
 
@@ -1703,6 +2365,139 @@ class McpStdioTests(unittest.TestCase):
         self.assertEqual(returncode, 0)
         self.assertEqual(stderr, "")
         self.assertTrue(os.path.exists(self.db_path))
+
+    def test_mcp_hot_topics_and_track_topic_tools(self):
+        feeds_file = os.path.join(self.dir, "topic-feeds.json")
+        write_feeds_file(
+            feeds_file,
+            [
+                feed(self.base + "/tech.xml", "科技日报", "科技"),
+                feed(self.base + "/tech2.xml", "创投观察", "科技"),
+                feed(self.base + "/en1.xml", "EN One", "World"),
+                feed(self.base + "/en2.xml", "EN Two", "World"),
+                feed(self.base + "/atom.xml", "Atom 示例", "科学"),
+            ],
+        )
+        client = McpProcess(["--db", self.db_path, "--feeds", feeds_file, "serve"])
+        try:
+            client.request(1, "initialize")
+            client.notify("notifications/initialized")
+            refreshed = client.call_tool(2, "refresh", {})
+            refresh_data = json.loads(refreshed["content"][0]["text"])
+            self.assertEqual(refresh_data["feeds_total"], 5)
+            self.assertEqual(refresh_data["feeds_ok"], 5)
+            self.assertEqual(refresh_data["new_items"], 9)
+
+            hot = client.call_tool(3, "hot_topics", {})
+            self.assertNotIn("isError", hot)
+            hot_data = json.loads(hot["content"][0]["text"])
+            self.assertEqual(hot_data["window"], {"hours": 24})
+            self.assertEqual(hot_data["count"], 2)
+            self.assertEqual(
+                [
+                    (t["rank"], t["topic"], t["count"], t["source_count"])
+                    for t in hot_data["topics"]
+                ],
+                [(1, "OpenAI", 3, 4), (2, "GPT-5", 3, 4)],
+            )
+            top = hot_data["topics"][0]
+            self.assertEqual(len(top["representative_items"]), 2)
+            self.assertEqual(
+                set(top["representative_items"][0]),
+                {"title", "source", "sources", "published_at", "effective_at", "link"},
+            )
+
+            limited = json.loads(
+                client.call_tool(4, "hot_topics", {"limit": 1})["content"][0]["text"]
+            )
+            self.assertEqual([t["topic"] for t in limited["topics"]], ["OpenAI"])
+            strict = json.loads(
+                client.call_tool(
+                    5, "hot_topics", {"min_count": 3, "min_sources": 4}
+                )["content"][0]["text"]
+            )
+            self.assertEqual(strict["count"], 2)
+            no_topics = json.loads(
+                client.call_tool(
+                    6, "hot_topics", {"hours": 24, "min_sources": 5}
+                )["content"][0]["text"]
+            )
+            self.assertEqual(no_topics["topics"], [])
+            self.assertEqual(no_topics["count"], 0)
+
+            added = json.loads(
+                client.call_tool(
+                    7, "track_topic", {"action": "add", "topic": "芯片"}
+                )["content"][0]["text"]
+            )
+            self.assertTrue(added["created"])
+            self.assertEqual(added["topic"]["keyword"], "芯片")
+            added2 = json.loads(
+                client.call_tool(
+                    8, "track_topic", {"action": "add", "topic": "OpenAI"}
+                )["content"][0]["text"]
+            )
+            self.assertTrue(added2["created"])
+            listed = json.loads(
+                client.call_tool(9, "track_topic", {"action": "list"})["content"][0]["text"]
+            )
+            self.assertEqual([t["keyword"] for t in listed["topics"]], ["芯片", "OpenAI"])
+
+            report_all = json.loads(
+                client.call_tool(10, "track_topic", {"action": "report"})["content"][0]["text"]
+            )
+            self.assertEqual(report_all["count"], 2)
+            by_key = {t["keyword"]: t for t in report_all["topics"]}
+            self.assertEqual(by_key["芯片"]["count"], 2)
+            self.assertEqual(by_key["芯片"]["source_count"], 2)
+            self.assertTrue(by_key["芯片"]["watched"])
+            self.assertEqual(sum(d["count"] for d in by_key["芯片"]["by_day"]), 2)
+            self.assertEqual(by_key["OpenAI"]["count"], 3)
+            self.assertEqual(by_key["OpenAI"]["source_count"], 4)
+            self.assertTrue(by_key["OpenAI"]["watched"])
+            self.assertEqual(len(by_key["OpenAI"]["representative_items"]), 3)
+
+            unwatched = json.loads(
+                client.call_tool(
+                    11, "track_topic", {"action": "report", "topic": "量子"}
+                )["content"][0]["text"]
+            )
+            self.assertEqual(unwatched["count"], 1)
+            self.assertFalse(unwatched["topics"][0]["watched"])
+            self.assertEqual(unwatched["topics"][0]["count"], 1)
+
+            removed = json.loads(
+                client.call_tool(
+                    12, "track_topic", {"action": "remove", "topic": "芯片"}
+                )["content"][0]["text"]
+            )
+            self.assertTrue(removed["removed"])
+            listed2 = json.loads(
+                client.call_tool(13, "track_topic", {"action": "list"})["content"][0]["text"]
+            )
+            self.assertEqual([t["keyword"] for t in listed2["topics"]], ["OpenAI"])
+
+            for request_id, tool, arguments in (
+                (14, "track_topic", {"action": "add"}),
+                (15, "track_topic", {"action": "remove"}),
+                (16, "track_topic", {"action": "bogus"}),
+                (17, "track_topic", {"action": "report", "topic": "!!!"}),
+                (18, "track_topic", {"action": "report", "since": "bad"}),
+                (19, "hot_topics", {"hours": 0}),
+                (20, "hot_topics", {"hours": 24, "since": "24h"}),
+                (21, "hot_topics", {"limit": 51}),
+                (22, "track_topic", {"action": "report", "hours": 24, "since": "24h"}),
+            ):
+                with self.subTest(tool=tool, arguments=arguments):
+                    result = client.call_tool(request_id, tool, arguments)
+                    self.assertTrue(result.get("isError"), result)
+                    self.assertIn("Error:", result["content"][0]["text"])
+
+            self.assertEqual(client.request(23, "ping")["result"], {})
+        finally:
+            returncode, stderr = client.close()
+        self.assertEqual(returncode, 0)
+        self.assertEqual(stderr, "")
 
     def test_mcp_default_paths_env_and_bad_config(self):
         # Run with cwd containing .signal-brief/feeds.json; AGENT_SIGNAL_DB
@@ -1915,6 +2710,162 @@ class CliTests(unittest.TestCase):
         self.assertEqual(stats_data["items"], 8)
         self.assertEqual(stats_data["categories"], {"科技": 4, "科学": 3, "手动": 1})
         self.assertEqual(stats_data["feeds_with_errors"], 0)
+
+    def test_cli_hot_topics_and_topic_commands(self):
+        write_feeds_file(
+            self.feeds_file,
+            [
+                feed(self.base + "/tech.xml", "科技日报", "科技"),
+                feed(self.base + "/tech2.xml", "创投观察", "科技"),
+                feed(self.base + "/en1.xml", "EN One", "World"),
+                feed(self.base + "/en2.xml", "EN Two", "World"),
+                feed(self.base + "/atom.xml", "Atom 示例", "科学"),
+            ],
+        )
+        refreshed = self._run(["refresh", "--db", self.db_path, "--feeds", self.feeds_file])
+        self.assertEqual(refreshed.returncode, 0, refreshed.stderr)
+        self.assertEqual(json.loads(refreshed.stdout)["new_items"], 9)
+
+        version = self._run(["--version"])
+        self.assertEqual(version.returncode, 0)
+        self.assertEqual(version.stdout.strip(), "signal_brief_lite.py 0.2.0")
+
+        hot = self._run(["--db", self.db_path, "--feeds", self.feeds_file, "hot-topics"])
+        self.assertEqual(hot.returncode, 0, hot.stderr)
+        self.assertEqual(hot.stderr, "")
+        hot_data = json.loads(hot.stdout)
+        self.assertEqual(hot_data["window"], {"hours": 24})
+        self.assertEqual(hot_data["count"], 2)
+        self.assertEqual(
+            [
+                (t["rank"], t["topic"], t["count"], t["source_count"])
+                for t in hot_data["topics"]
+            ],
+            [(1, "OpenAI", 3, 4), (2, "GPT-5", 3, 4)],
+        )
+
+        hot_limited = self._run(
+            [
+                "hot-topics", "--hours", "24", "--limit", "1", "--min-count", "3",
+                "--min-sources", "4", "--since", "24h", "--db", self.db_path,
+                "--feeds", self.feeds_file,
+            ]
+        )
+        self.assertEqual(hot_limited.returncode, 2)
+        self.assertEqual(hot_limited.stdout, "")
+        self.assertIn("Error:", hot_limited.stderr)
+
+        hot_limited = self._run(
+            [
+                "hot-topics", "--hours", "24", "--limit", "1", "--min-count", "3",
+                "--min-sources", "4", "--db", self.db_path, "--feeds", self.feeds_file,
+            ]
+        )
+        self.assertEqual(hot_limited.returncode, 0, hot_limited.stderr)
+        limited_data = json.loads(hot_limited.stdout)
+        self.assertEqual([t["topic"] for t in limited_data["topics"]], ["OpenAI"])
+        self.assertEqual(limited_data["min_count"], 3)
+        self.assertEqual(limited_data["min_sources"], 4)
+
+        hot_since = self._run(
+            ["hot-topics", "--since", "48h", "--db", self.db_path, "--feeds", self.feeds_file]
+        )
+        self.assertEqual(hot_since.returncode, 0, hot_since.stderr)
+        since_data = json.loads(hot_since.stdout)
+        self.assertIn("since", since_data["window"])
+        self.assertEqual(len(since_data["window"]), 1)
+
+        added = self._run(["add-topic", "芯片", "--db", self.db_path, "--feeds", self.feeds_file])
+        self.assertEqual(added.returncode, 0, added.stderr)
+        added_data = json.loads(added.stdout)
+        self.assertTrue(added_data["created"])
+        self.assertEqual(added_data["topic"]["keyword"], "芯片")
+        for keyword in ("OpenAI", "量子计算"):
+            result = self._run(
+                ["add-topic", keyword, "--db", self.db_path, "--feeds", self.feeds_file]
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertTrue(json.loads(result.stdout)["created"])
+
+        listed = self._run(["list-topics", "--db", self.db_path, "--feeds", self.feeds_file])
+        self.assertEqual(listed.returncode, 0, listed.stderr)
+        listed_data = json.loads(listed.stdout)
+        self.assertEqual([t["keyword"] for t in listed_data["topics"]], ["芯片", "OpenAI", "量子计算"])
+        self.assertTrue(all(t["created_at"] for t in listed_data["topics"]))
+
+        track_chip = self._run(
+            ["track-topic", "芯片", "--db", self.db_path, "--feeds", self.feeds_file]
+        )
+        self.assertEqual(track_chip.returncode, 0, track_chip.stderr)
+        chip_data = json.loads(track_chip.stdout)
+        self.assertEqual(chip_data["count"], 1)
+        chip_report = chip_data["topics"][0]
+        self.assertEqual(chip_report["keyword"], "芯片")
+        self.assertEqual(chip_report["count"], 2)
+        self.assertTrue(chip_report["watched"])
+        self.assertEqual(sum(d["count"] for d in chip_report["by_day"]), 2)
+
+        track_all = self._run(
+            ["track-topic", "--db", self.db_path, "--feeds", self.feeds_file]
+        )
+        self.assertEqual(track_all.returncode, 0, track_all.stderr)
+        all_data = json.loads(track_all.stdout)
+        self.assertEqual(all_data["count"], 3)
+        self.assertEqual([t["keyword"] for t in all_data["topics"]], ["芯片", "OpenAI", "量子计算"])
+        self.assertTrue(all(t["watched"] for t in all_data["topics"]))
+
+        track_since = self._run(
+            [
+                "track-topic", "OpenAI", "--since", "48h", "--db", self.db_path,
+                "--feeds", self.feeds_file,
+            ]
+        )
+        self.assertEqual(track_since.returncode, 0, track_since.stderr)
+        since_topic = json.loads(track_since.stdout)
+        self.assertIn("since", since_topic["window"])
+        self.assertEqual(since_topic["topics"][0]["keyword"], "OpenAI")
+        self.assertEqual(since_topic["topics"][0]["count"], 3)
+
+        removed = self._run(
+            ["remove-topic", "芯片", "--db", self.db_path, "--feeds", self.feeds_file]
+        )
+        self.assertEqual(removed.returncode, 0, removed.stderr)
+        self.assertEqual(json.loads(removed.stdout), {"removed": True, "topic": "芯片"})
+        removed_again = self._run(
+            ["remove-topic", "芯片", "--db", self.db_path, "--feeds", self.feeds_file]
+        )
+        self.assertEqual(removed_again.returncode, 0, removed_again.stderr)
+        self.assertEqual(json.loads(removed_again.stdout)["removed"], False)
+        after_remove = self._run(
+            ["track-topic", "--db", self.db_path, "--feeds", self.feeds_file]
+        )
+        self.assertEqual(
+            [t["keyword"] for t in json.loads(after_remove.stdout)["topics"]],
+            ["OpenAI", "量子计算"],
+        )
+
+        bad_invocations = [
+            ["hot-topics", "--hours", "0"],
+            ["hot-topics", "--since", "bad"],
+            ["hot-topics", "--hours", "24", "--since", "24h"],
+            ["hot-topics", "--limit", "51"],
+            ["hot-topics", "--min-sources", "0"],
+            ["add-topic", "!!!"],
+            ["add-topic", ""],
+            ["remove-topic", "!!!"],
+            ["track-topic", "--hours", "0"],
+            ["track-topic", "--since", "bad"],
+            ["track-topic", "!!!"],
+            ["track-topic", "芯片", "--hours", "24", "--since", "24h"],
+        ]
+        for args in bad_invocations:
+            with self.subTest(args=args):
+                completed = self._run(
+                    args + ["--db", self.db_path, "--feeds", self.feeds_file]
+                )
+                self.assertEqual(completed.returncode, 2)
+                self.assertEqual(completed.stdout, "")
+                self.assertIn("error", completed.stderr.lower())
 
     def test_cli_default_paths_env_and_errors(self):
         # AGENT_SIGNAL_DB + explicitly supplied feeds file.
