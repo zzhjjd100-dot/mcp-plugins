@@ -1,0 +1,21 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.zzhjjd100-dot/video-lite",
+  "title": "Video Lite",
+  "description": "Local video MCP server: probe, trim, concat, fit, frames, export, audio via ffmpeg. Stdlib Node.",
+  "version": "0.1.0",
+  "repository": {
+    "url": "https://github.com/zzhjjd100-dot/mcp-plugins",
+    "source": "github",
+    "subfolder": "video-lite"
+  },
+  "packages": [
+    {
+      "registryType": "oci",
+      "identifier": "ghcr.io/zzhjjd100-dot/video-lite:0.1.0",
+      "transport": {
+        "type": "stdio"
+      }
+    }
+  ]
+}
