@@ -1,0 +1,21 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.zzhjjd100-dot/garmin-lite",
+  "title": "Garmin Lite",
+  "description": "Read-only local health-data MCP server: daily metrics, activities, summaries.",
+  "version": "0.1.0",
+  "repository": {
+    "url": "https://github.com/zzhjjd100-dot/mcp-plugins",
+    "source": "github",
+    "subfolder": "garmin-lite"
+  },
+  "packages": [
+    {
+      "registryType": "oci",
+      "identifier": "ghcr.io/zzhjjd100-dot/garmin-lite:0.1.0",
+      "transport": {
+        "type": "stdio"
+      }
+    }
+  ]
+}
