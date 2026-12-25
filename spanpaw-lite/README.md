@@ -2,6 +2,10 @@
 
 [![CI](https://github.com/zzhjjd100-dot/mcp-plugins/actions/workflows/ci.yml/badge.svg)](https://github.com/zzhjjd100-dot/mcp-plugins/actions/workflows/ci.yml)
 
+**What it solves:** let your agent read local files without dumping whole files into context — paged reading, literal search and structural outlines across text, DOCX, XLSX, PPTX and ZIP. Read-only and confined to a root directory.
+
+**Quick start:** `git clone https://github.com/zzhjjd100-dot/mcp-plugins.git && cd mcp-plugins/spanpaw-lite && python3 spanpaw_lite.py --help`
+
 A **read-only local file reading/searching MCP server for AI agents**: confine every tool to a root directory (`--root`, default current directory) and expose directory listing, character-budgeted paged reading, cross-format search, structural outlines, and zip entry listing. Supports plain text and `.docx` / `.xlsx` / `.pptx` / `.zip` (text members). **Python 3 standard library only — zero third-party dependencies; it never writes, deletes, or modifies files.**
 
 > Inspired by the "give agents a focused set of local file tools (see the structure, read on demand, then search) instead of dumping whole files into context" idea of [yiguoyi1/SpanPaw](https://github.com/yiguoyi1/SpanPaw). This project is an independent Python implementation; **no Rust source code or README text was copied**.

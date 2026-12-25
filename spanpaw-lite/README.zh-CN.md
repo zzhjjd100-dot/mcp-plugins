@@ -2,6 +2,10 @@
 
 [![CI](https://github.com/zzhjjd100-dot/mcp-plugins/actions/workflows/ci.yml/badge.svg)](https://github.com/zzhjjd100-dot/mcp-plugins/actions/workflows/ci.yml)
 
+**解决什么问题：** 让 Agent 读本地文件，又不会把整个文件塞进上下文——分段读取、字面搜索与结构概要，支持文本 / DOCX / XLSX / PPTX / ZIP；只读且限制在根目录内。
+
+**快速开始：** `git clone https://github.com/zzhjjd100-dot/mcp-plugins.git && cd mcp-plugins/spanpaw-lite && python3 spanpaw_lite.py --help`
+
 一个给 AI agent 用的**只读本地文件读取/搜索 MCP 插件**：把根目录限制在 `--root`（默认当前目录）内，提供列目录、按字符预算分段读文件、跨格式搜索、结构概要和 zip 条目列表；支持纯文本与 `.docx` / `.xlsx` / `.pptx` / `.zip`（文本成员）。**只用 Python 3 标准库，零第三方依赖；不写、不删、不改任何文件。**
 
 > 灵感来源：[yiguoyi1/SpanPaw](https://github.com/yiguoyi1/SpanPaw) 的"给 agent 一组聚焦的本地文件工具（看结构、按需读、再搜索），而不是把整个文件倒进上下文"的思路。本项目为独立的 Python 实现，**未复制其 Rust 源码或 README 文字**。
