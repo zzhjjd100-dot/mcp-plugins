@@ -2,6 +2,10 @@
 
 [![CI](https://github.com/zzhjjd100-dot/mcp-plugins/actions/workflows/ci.yml/badge.svg)](https://github.com/zzhjjd100-dot/mcp-plugins/actions/workflows/ci.yml)
 
+**What it solves:** let your agent answer questions about your Garmin health data offline — local sleep, HRV, resting HR, steps, Body Battery and activity CSV/JSON files. No account, API or network.
+
+**Quick start:** `git clone https://github.com/zzhjjd100-dot/mcp-plugins.git && cd mcp-plugins/garmin-lite && python3 garmin_lite.py --help`
+
 A **read-only local health-data MCP plugin for AI agents** (lite edition): reads your own Garmin sleep / HRV / resting HR / steps / Body Battery / activity CSV or JSON files from a local directory and provides per-day queries, range summaries and data-quality stats, plus a CLI. **Python 3 standard library only, zero third-party dependencies; no network, no API keys, no account credentials, no direct Garmin connection.**
 
 > Inspired by the "give AI agents your Garmin sleep/HRV/resting-HR/activity data" idea of [Mason-Levyy/garmin-personal-mcp](https://github.com/Mason-Levyy/garmin-personal-mcp). This is an independent Python implementation; **no source code or README text was copied**; the scope also differs: it only reads local data files and does not connect to the Garmin API.

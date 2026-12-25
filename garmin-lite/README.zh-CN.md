@@ -2,6 +2,10 @@
 
 [![CI](https://github.com/zzhjjd100-dot/mcp-plugins/actions/workflows/ci.yml/badge.svg)](https://github.com/zzhjjd100-dot/mcp-plugins/actions/workflows/ci.yml)
 
+**解决什么问题：** 让 Agent 离线回答你的 Garmin 健康数据——读取本地睡眠、HRV、静息心率、步数、Body Battery 与活动 CSV/JSON；不需要账号、API 或联网。
+
+**快速开始：** `git clone https://github.com/zzhjjd100-dot/mcp-plugins.git && cd mcp-plugins/garmin-lite && python3 garmin_lite.py --help`
+
 一个给 AI agent 用的**本地健康数据只读 MCP 插件**（精简版）：从本地目录读取你自己整理的 Garmin 睡眠 / HRV / 静息心率 / 步数 / Body Battery / 活动等 CSV/JSON 文件，提供按天查询、区间摘要与数据质量统计；同时带 CLI。**只用 Python 3 标准库，零第三方依赖；不联网、不读 API key、不存账号凭据、不直连 Garmin。**
 
 > 灵感来源：[Mason-Levyy/garmin-personal-mcp](https://github.com/Mason-Levyy/garmin-personal-mcp) 的"把 Garmin 睡眠/HRV/静息心率/活动数据交给 AI"思路。本项目是独立的 Python 实现，**未复制其源代码或 README 文字**；定位也不同：只读本地数据文件，不连接 Garmin API。
