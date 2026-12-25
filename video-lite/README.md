@@ -2,6 +2,10 @@
 
 [![video-lite on Glama](https://glama.ai/mcp/servers/zzhjjd100-dot/video-lite/badges/score.svg)](https://glama.ai/mcp/servers/zzhjjd100-dot/video-lite)
 
+**解决什么问题：** 把手机视频处理交给 Agent——读取信息、裁剪、拼接、竖屏裁切、抽帧拼图、压缩、抽换音轨；本地 ffmpeg，7 个工具，不联网、不调 LLM。
+
+**快速开始：** `git clone https://github.com/zzhjjd100-dot/mcp-plugins.git && cd mcp-plugins/video-lite && node video_lite.js --help`
+
 视频处理 MCP 精简版（v0.1.0，**Node.js 单文件版**）：**7 个工具，MCP 与 CLI 同名**，只用 Node.js 内置模块（零第三方依赖），不联网、不调 LLM，只调用本机 `ffmpeg` / `ffprobe`（`child_process.spawnSync` 的 argv 数组、不经过 shell、不接收用户自定义 filter）。
 
 > **灵感来源**：[kajisho5/ffmpeg-skill](https://github.com/kajisho5/ffmpeg-skill)。只借用了它的设计思路——先 probe、执行前校验、绝不覆盖、执行后验证、核心工具精简（MVP 没有单独的 dry-run 参数，所有可预检的错误都在真正运行 ffmpeg 前拦下）。本项目是独立的 Node.js 实现，未复制其代码、文案或美术资产。
