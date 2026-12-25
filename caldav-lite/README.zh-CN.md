@@ -2,6 +2,10 @@
 
 [![CI](https://github.com/zzhjjd100-dot/mcp-plugins/actions/workflows/ci.yml/badge.svg)](https://github.com/zzhjjd100-dot/mcp-plugins/actions/workflows/ci.yml)
 
+**解决什么问题：** 让 Agent 安全地读日历和任务——只读 CalDAV / 本地 ICS 事件与 VTODO，支持简单 RRULE 展开；从不写入或修改日历数据。
+
+**快速开始：** `git clone https://github.com/zzhjjd100-dot/mcp-plugins.git && cd mcp-plugins/caldav-lite && python3 caldav_lite.py --help`
+
 一个给 AI agent 用的**只读 CalDAV / 本地 ICS 日历与任务 MCP 插件**（精简版）：按配置读取 CalDAV 日历集合（`REPORT calendar-query`）或本地 `.ics` 文件，提供日历列表、事件查询（含简单 RRULE 展开）和 VTODO 任务查询；同时带 CLI。**只用 Python 3 标准库，零第三方依赖；不写、不新建、不修改、不删除任何日历数据。**
 
 > 灵感来源：[langmail/caldav-mcp](https://github.com/langmail/caldav-mcp) 的"CalDAV 接日历/任务 + MCP"思路。本项目是独立的 Python 实现，**未复制其 TypeScript 源代码或 README 文字**。

@@ -2,6 +2,10 @@
 
 [![CI](https://github.com/zzhjjd100-dot/mcp-plugins/actions/workflows/ci.yml/badge.svg)](https://github.com/zzhjjd100-dot/mcp-plugins/actions/workflows/ci.yml)
 
+**What it solves:** let your agent read your calendars and tasks safely — read-only CalDAV / local ICS events and VTODOs with simple RRULE expansion. It never writes or modifies calendar data.
+
+**Quick start:** `git clone https://github.com/zzhjjd100-dot/mcp-plugins.git && cd mcp-plugins/caldav-lite && python3 caldav_lite.py --help`
+
 A **read-only CalDAV / local ICS calendar and task MCP plugin for AI agents** (lite edition): reads configured CalDAV collections (`REPORT calendar-query`) or local `.ics` files and provides calendar listing, event queries (with simple RRULE expansion) and VTODO task queries, plus a CLI. **Python 3 standard library only, zero third-party dependencies; it never writes, creates, modifies, or deletes calendar data.**
 
 > Inspired by the "CalDAV calendars/tasks + MCP" idea of [langmail/caldav-mcp](https://github.com/langmail/caldav-mcp). This is an independent Python implementation; **no TypeScript source code or README text was copied**.
