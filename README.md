@@ -1,6 +1,23 @@
 # MCP Plugins
 
-A collection of small, dependency-free MCP plugins for personal assistant agents.
+**Small, dependency-free MCP plugins for personal assistant agents — local-first, seven plugins, one command to try.** They give your agent long-term memory, local file reading/search, RSS/Atom briefs, task planning, calendar/task access, Garmin health data, and local video processing — without third-party dependencies.
+
+**Quick start (first plugin):** `git clone https://github.com/zzhjjd100-dot/mcp-plugins.git && cd mcp-plugins/agent-memory-lite && python3 agent_memory_lite.py --help`
+
+```text
+mcp-plugins/
+├── agent-memory-lite   # temporal long-term memory (local SQLite)
+├── spanpaw-lite        # read-only local file reading & search
+├── signal-brief-lite   # RSS/Atom briefs, hot topics, topic tracking
+├── plancraft-lite      # local task DAG & heuristic scheduling
+├── caldav-lite         # read-only CalDAV / ICS calendar & tasks
+├── garmin-lite         # local Garmin health data (CSV/JSON)
+└── video-lite          # local video processing (Node.js + ffmpeg)
+```
+
+Real CLI demo from agent-memory-lite (rendered from actual command output):
+
+![agent-memory-lite CLI demo](agent-memory-lite/demo/demo.svg)
 
 ## Plugins
 
