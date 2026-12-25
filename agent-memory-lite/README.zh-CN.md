@@ -2,6 +2,10 @@
 
 [![CI](https://github.com/zzhjjd100-dot/agent-memory-lite/actions/workflows/ci.yml/badge.svg)](https://github.com/zzhjjd100-dot/agent-memory-lite/actions/workflows/ci.yml)
 
+**解决什么问题：** 让 Agent 拥有可管理的长期记忆——本地 SQLite 保存事实，支持过期、替代与软删除，中文友好词法召回。无需 embedding、不上云、零第三方依赖。
+
+**快速开始：** `git clone https://github.com/zzhjjd100-dot/mcp-plugins.git && cd mcp-plugins/agent-memory-lite && python3 agent_memory_lite.py --help`
+
 一个极简的 **agent 长期记忆 MCP 插件**：本地 SQLite 存储，带时间化字段（创建、更新、过期、被替代、软删除），支持中文的纯词法召回，MCP stdio 服务与命令行（CLI）两种用法。**只用 Python 3 标准库，零第三方依赖。**
 
 > 灵感来源：[Astrivya/memnoth](https://github.com/Astrivya/memnoth) 的 temporal memory + MCP 组合思路。本项目为独立从零实现，**没有复制其源代码**，只保留最小可用的记忆存取、时间化过期/替代与 MCP 接口。

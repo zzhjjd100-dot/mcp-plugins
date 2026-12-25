@@ -2,6 +2,10 @@
 
 [![CI](https://github.com/zzhjjd100-dot/agent-memory-lite/actions/workflows/ci.yml/badge.svg)](https://github.com/zzhjjd100-dot/agent-memory-lite/actions/workflows/ci.yml)
 
+**What it solves:** give your agent long-term memory it can trust — store facts in local SQLite with expiry, supersession and soft delete, plus Chinese-friendly lexical recall. No embeddings, no cloud, no dependencies.
+
+**Quick start:** `git clone https://github.com/zzhjjd100-dot/mcp-plugins.git && cd mcp-plugins/agent-memory-lite && python3 agent_memory_lite.py --help`
+
 A minimal **long-term memory MCP server for AI agents**: a local SQLite file with temporal fields (created, updated, expires, superseded, soft-deleted), Chinese-friendly lexical recall, and both an MCP stdio server and a CLI. **Python 3 standard library only — zero third-party dependencies.**
 
 > Inspired by the temporal-memory + MCP combination in [Astrivya/memnoth](https://github.com/Astrivya/memnoth). This project is an independent implementation written from scratch; it does **not** copy memnoth's source code and keeps only minimal memory storage, temporal expiry/supersession, and an MCP interface.
