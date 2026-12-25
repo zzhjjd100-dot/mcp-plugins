@@ -4,6 +4,10 @@
 
 [![signal-brief-lite on Glama](https://glama.ai/mcp/servers/zzhjjd100-dot/signal-brief-lite/badges/score.svg)](https://glama.ai/mcp/servers/zzhjjd100-dot/signal-brief-lite)
 
+**What it solves:** turn your RSS/Atom feeds into a daily brief — fetch into SQLite, deduplicate across sources, build Markdown briefs, rank daily hot topics and track watched topics. No LLM API needed.
+
+**Quick start:** `git clone https://github.com/zzhjjd100-dot/mcp-plugins.git && cd mcp-plugins/signal-brief-lite && python3 signal_brief_lite.py --help`
+
 A **personal news-brief MCP plugin for AI agents** (lite edition): fetch local RSS 2.0 / Atom feeds → deduplicate into SQLite → build a Markdown brief, a daily **hot-topics** ranking and **topic-watch** reports. **Python 3 standard library only, zero third-party dependencies; calls no LLM API, does not fetch full article text, and has no Web UI.**
 
 > Inspired by the "RSS aggregation + dedup + brief + MCP" idea of [ChengTang1205/signal-brief](https://github.com/ChengTang1205/signal-brief). This is an independent Python implementation; **no source code or README text was copied**.
