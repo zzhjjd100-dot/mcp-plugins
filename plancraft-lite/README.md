@@ -2,6 +2,10 @@
 
 [![CI](https://github.com/zzhjjd100-dot/mcp-plugins/actions/workflows/ci.yml/badge.svg)](https://github.com/zzhjjd100-dot/mcp-plugins/actions/workflows/ci.yml)
 
+**What it solves:** give your agent a local project and task planner — projects, tasks with a dependency DAG, ready-task queries, heuristic Markdown schedules, overdue stats and a CLI in one SQLite file.
+
+**Quick start:** `git clone https://github.com/zzhjjd100-dot/mcp-plugins.git && cd mcp-plugins/plancraft-lite && python3 plancraft_lite.py --help`
+
 A **local task and scheduling MCP plugin for AI agents** (lite edition): SQLite stores projects, tasks, and a multi-dependency DAG; provides ready-task queries, dependency-aware heuristic scheduling (readable Markdown output), overdue/completion statistics, and a CLI. **Python 3 standard library only, zero third-party dependencies.**
 
 > Inspired by the "project planning and scheduling + MCP" idea of [rallegretti/PlanCraft](https://github.com/rallegretti/PlanCraft). This is an independent Python implementation; **no Rust source code or README text was copied**.

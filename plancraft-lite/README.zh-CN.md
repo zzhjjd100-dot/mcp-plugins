@@ -2,6 +2,10 @@
 
 [![CI](https://github.com/zzhjjd100-dot/mcp-plugins/actions/workflows/ci.yml/badge.svg)](https://github.com/zzhjjd100-dot/mcp-plugins/actions/workflows/ci.yml)
 
+**解决什么问题：** 给 Agent 一个本地项目/任务排期器——SQLite 存项目、任务和依赖 DAG；查就绪任务、生成启发式 Markdown 排期、看逾期与完成率统计。
+
+**快速开始：** `git clone https://github.com/zzhjjd100-dot/mcp-plugins.git && cd mcp-plugins/plancraft-lite && python3 plancraft_lite.py --help`
+
 一个给 AI agent 用的**本地任务与排期 MCP 插件**（精简版）：SQLite 存项目、任务、多依赖 DAG；提供就绪任务查询、依赖感知的启发式排期（输出可读 Markdown）、逾期/完成率统计；同时带 CLI。**只用 Python 3 标准库，零第三方依赖。**
 
 > 灵感来源：[rallegretti/PlanCraft](https://github.com/rallegretti/PlanCraft) 的"项目规划与排期 + MCP"思路。本项目是独立的 Python 实现，**未复制其 Rust 源代码或 README 文字**。
